@@ -5,6 +5,7 @@
   const { AREAS, REGIONS, DIETS, RARITY, FISH, ORIGINAL_COUNT } = window.FATHOM_DATA;
   const { DECOR, TANKS, RODS, FLOATS } = window.FathomScene;
   const LOOKS = { rod: RODS, float: FLOATS };
+  const ownsLook = key => (S.style.own[key] || 0) % 2 === 1;
   const BY_ID = {}, AREA = {};
   FISH.forEach(f => { BY_ID[f.id] = f; });
   AREAS.forEach((a, i) => { a.i = i; AREA[a.id] = a; });
@@ -75,9 +76,9 @@
     o.tank.set = !!tk.set;
     const sty = obj(raw.style), own = obj(sty.own);
     ['rod', 'float'].forEach(kind => {
-      LOOKS[kind].forEach(x => { if (x.cost && own[kind + ':' + x.id]) o.style.own[kind + ':' + x.id] = 1; });
+      LOOKS[kind].forEach(x => { const n = int(own[kind + ':' + x.id], 0, 0, 1e6); if (x.cost && n) o.style.own[kind + ':' + x.id] = n; });
       const pick = LOOKS[kind].find(x => x.id === sty[kind]);
-      if (pick && (!pick.cost || o.style.own[kind + ':' + pick.id])) o.style[kind] = pick.id;
+      if (pick && (!pick.cost || o.style.own[kind + ':' + pick.id] % 2 === 1)) o.style[kind] = pick.id;
     });
     if (BY_ID[bo.id]) o.bounty = { day: int(bo.day, 0, 0, 1e7), id: bo.id, done: !!bo.done };
     if (raw.base && typeof raw.base === 'object') o.base = { coins: int(raw.base.coins, 0, 0, 1e12), bait: int(raw.base.bait, 0, 0, 1e6) };
@@ -135,8 +136,12 @@
     M.tank.fish = (L.tank.fish.length || L.tank.set ? L.tank.fish : R.tank.fish).filter(id => c.caught[id]);
     M.tank.set = L.tank.set || R.tank.set;
     // rod and float looks: everything bought is kept; what is fitted is this device's choice
-    Object.assign(M.style.own, R.style.own, L.style.own);
-    ['rod', 'float'].forEach(kind => { M.style[kind] = !L.base && L.style[kind] === 'classic' ? R.style[kind] : L.style[kind]; });
+    // (each is a count: odd means owned, even means bought and returned, and the higher count is the later word)
+    [L, R].forEach(src => Object.keys(src.style.own).forEach(k => { M.style.own[k] = Math.max(M.style.own[k] || 0, src.style.own[k]); }));
+    ['rod', 'float'].forEach(kind => {
+      const want = !L.base && L.style[kind] === 'classic' ? R.style[kind] : L.style[kind];
+      M.style[kind] = want === 'classic' || M.style.own[kind + ':' + want] % 2 === 1 ? want : 'classic';
+    });
     M.bounty = R.bounty.day > L.bounty.day ? R.bounty : L.bounty.day > R.bounty.day ? L.bounty : { day: L.bounty.day, id: L.bounty.id, done: L.bounty.done || R.bounty.done };
     M.base = fromBackup ? L.base : { coins: R.col.coins, bait: R.col.bait };
     return M;
@@ -956,9 +961,9 @@
         <button class="btn small" data-gear="${g.id}" ${maxed || S.col.coins < cost ? 'disabled' : ''}>${maxed ? 'Maxed' : cost.toLocaleString()}</button></div>`;
     }).join('');
     const looks = (kind, title, what) => `<h3>${title}</h3>` + LOOKS[kind].map(x => {
-      const key = kind + ':' + x.id, own = !x.cost || S.style.own[key], on = S.style[kind] === x.id;
+      const key = kind + ':' + x.id, own = !x.cost || ownsLook(key), on = S.style[kind] === x.id;
       const pic = kind === 'rod' ? `<span class="rod-sw" style="background:${x.sw}"></span>` : `<canvas class="float-pic" width="84" height="84" data-fpic="${x.id}"></canvas>`;
-      return `<div class="shop-item"><div class="deco-row">${pic}<div><b>${x.name}</b><p>${on ? 'In use' : own ? 'Owned' : what}</p></div></div>` +
+      return `<div class="shop-item"><div class="deco-row">${pic}<div><b>${x.name}</b><p>${on ? 'In use' : own ? 'Owned' : what}${own && x.cost ? ` · <button class="linkbtn" data-return="${key}">Return for ${x.cost.toLocaleString()}</button>` : ''}</p></div></div>` +
         (on ? '<button class="btn small ghost" disabled>In use</button>'
           : own ? `<button class="btn small ghost" data-look="${key}">Use</button>`
           : `<button class="btn small" data-look="${key}" ${S.col.coins < x.cost ? 'disabled' : ''}>${x.cost.toLocaleString()}</button>`) + '</div>';
@@ -980,9 +985,18 @@
     }));
     $('modal-body').querySelectorAll('button[data-look]').forEach(b => b.addEventListener('click', () => {
       const key = b.dataset.look, kind = key.split(':')[0], x = LOOKS[kind].find(y => y.id === key.split(':')[1]);
-      if (x.cost && !S.style.own[key]) { if (S.col.coins < x.cost) return; S.col.coins -= x.cost; S.style.own[key] = 1; }
+      if (x.cost && !ownsLook(key)) { if (S.col.coins < x.cost) return; S.col.coins -= x.cost; S.style.own[key] = (S.style.own[key] || 0) + 1; }
       S.style[kind] = x.id; save();
       renderFishing(); showShop();
+    }));
+    $('modal-body').querySelectorAll('button[data-return]').forEach(b => b.addEventListener('click', () => {
+      const key = b.dataset.return, kind = key.split(':')[0], x = LOOKS[kind].find(y => y.id === key.split(':')[1]);
+      if (!x || !x.cost || !ownsLook(key)) return;
+      S.style.own[key]++; S.col.coins += x.cost;
+      if (S.style[kind] === x.id) S.style[kind] = 'classic';
+      save();
+      renderFishing(); showShop();
+      toast(`${x.name} returned. ${x.cost.toLocaleString()} coins refunded`);
     }));
   }
   $('btn-shop').addEventListener('click', () => { if (fs.phase === 'idle') showShop(); });
