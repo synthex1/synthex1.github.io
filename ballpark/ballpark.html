@@ -522,7 +522,20 @@ function cycleOrder(c){
   pos.sort((x,y)=>x[0]-y[0]||(x[1]<y[1]?-1:1));
   return orders[c]=pos.map(p=>p[1]);
 }
-function dailyIds(day){const k=day%DPC;return cycleOrder(Math.floor(day/DPC)).slice(k*PER,k*PER+PER)}
+function baseIds(day){const k=day%DPC;return cycleOrder(Math.floor(day/DPC)).slice(k*PER,k*PER+PER)}
+// Extra rounds: day index -> how many times that day's game has been dealt again.
+// A new round gives everyone the same fresh nine and reopens the day.
+const REDEAL={4:1};
+const dealOf=d=>REDEAL[d]||0;
+const gameNo=d=>'No. '+(d+1)+(dealOf(d)?' · Round '+(dealOf(d)+1):'');
+function dailyIds(day){
+  const n=dealOf(day);
+  if(!n)return baseIds(day);
+  const block=new Set();                                  // stay clear of the games either side
+  for(let k=-6;k<=6;k++)if(day+k>=0)baseIds(day+k).forEach(id=>block.add(id));
+  const pool=shuffle(BANK.filter(q=>!block.has(q.id)).map(q=>q.id),rng(0xDEA1+day*131));
+  return pool.slice((n-1)*PER,n*PER);
+}
 
 /* ---------- units, scoring, formatting ---------- */
 const nf=(n,d)=>Number(n).toLocaleString('en-US',{maximumFractionDigits:d==null?0:d});
@@ -579,6 +592,14 @@ function load(){
   if(!S.days||typeof S.days!=='object')S.days={};
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// The saved record for a day, unless it belongs to an earlier round of that day.
+function recOf(d){
+  const rec=S.days[d];
+  if(!rec||(rec.deal||0)===dealOf(d))return rec;
+  if(rec.done&&!rec.remote){S.stats.games=Math.max(0,S.stats.games-1);S.stats.sum=Math.max(0,S.stats.sum-(rec.total||0))}
+  delete S.days[d];save();
+  return undefined;
+}
 function prune(){const ks=Object.keys(S.days).map(Number).sort((a,b)=>a-b);while(ks.length>14)delete S.days[ks.shift()]}
 
 /* ---------- tiny DOM helper ---------- */
@@ -642,11 +663,11 @@ function shareButton(text){
 /* ---------- home ---------- */
 function renderHome(){
   view='home';G=null;app.className='wide';
-  const d=today(), rec=S.days[d], done=!!(rec&&rec.done);
+  const d=today(), rec=recOf(d), done=!!(rec&&rec.done);
   const hits=done?rec.hits:(rec?codes(rec.res):[]);
   const left=h('div',{class:'col'},
     h('header',{class:'mast'},h('h1',{class:'word',text:'Ballpark'}),h('p',{class:'tag',text:'Nine innings of educated guessing'})),
-    board({hits,pts:rec?(rec.res&&rec.res.length?rec.res.map(r=>r.p):rec.pts):null,total:done?rec.total:(rec&&rec.res.length?sum(rec.res):null),cur:-1,left:'Game No. '+(d+1),right:dateLabel()}),
+    board({hits,pts:rec?(rec.res&&rec.res.length?rec.res.map(r=>r.p):rec.pts):null,total:done?rec.total:(rec&&rec.res.length?sum(rec.res):null),cur:-1,left:'Game '+gameNo(d),right:dateLabel()}),
     done?homeDone(d,rec):homeIntro(rec),
     statsRow(),
     h('div',{class:'set'},h('span',{text:'Units'}),unitToggle()));
@@ -669,7 +690,7 @@ function homeIntro(rec){
 function homeDone(d,rec){
   return h('div',{class:'stack'},
     finalBlock(rec.total),
-    h('div',{class:'row'},shareButton(shareText('Ballpark No. '+(d+1),rec.total,rec.hits)),
+    h('div',{class:'row'},shareButton(shareText('Ballpark '+gameNo(d),rec.total,rec.hits)),
       h('button',{class:'btn ghost small',onclick:startPractice,text:'Practice game'})),
     rec.res&&rec.res.length?inningList(rec.ids,rec.res):h('p',{class:'hint',text:'You played today’s game on another device. The next one starts at midnight.'}),
     rec.res&&rec.res.length?h('p',{class:'hint',text:'That’s today’s game done. The next one starts at midnight.'}):null);
@@ -693,9 +714,9 @@ function unitToggle(){
 /* ---------- playing ---------- */
 const cur=()=>BY[G.ids[G.i]];
 function startDaily(){
-  const d=today();let rec=S.days[d];
+  const d=today();let rec=recOf(d);
   if(rec&&rec.done)return renderHome();
-  if(!rec||!rec.ids||rec.ids.some(id=>!BY[id])){rec=S.days[d]={ids:dailyIds(d),res:[],done:false};prune();save()}
+  if(!rec||!rec.ids||rec.ids.some(id=>!BY[id])){rec=S.days[d]={ids:dailyIds(d),res:[],done:false,deal:dealOf(d)};prune();save()}
   G={mode:'daily',day:d,ids:rec.ids,res:rec.res,i:rec.res.length};
   if(G.i>=PER)return finish();
   ask();
@@ -715,7 +736,7 @@ function ask(){
   const q=cur(), v=G.v=viewOf(q);
   app.replaceChildren(h('div',{class:'play'},
     h('div',{class:'topbar'},h('span',{class:'mini',text:'Ballpark'}),h('button',{class:'quit',onclick:quit,text:G.mode==='daily'?'Save and leave':'Leave'})),
-    board({hits:codes(G.res),pts:G.res.map(r=>r.p),total:G.res.length?sum(G.res):null,cur:G.i,left:G.mode==='daily'?'Game No. '+(G.day+1):'Practice',right:'Inning '+(G.i+1)+' of '+PER}),
+    board({hits:codes(G.res),pts:G.res.map(r=>r.p),total:G.res.length?sum(G.res):null,cur:G.i,left:G.mode==='daily'?'Game '+gameNo(G.day):'Practice',right:'Inning '+(G.i+1)+' of '+PER}),
     h('div',{class:'timer'},h('i',{id:'tbar'})),
     h('section',{class:'q'},
       h('div',{class:'qmeta'},h('span',{text:q.c}),h('span',{class:'sec',id:'tsec',text:'0:30'})),
@@ -785,7 +806,7 @@ function lockIn(timeout){
 }
 function reveal(r,q){
   const hit=hitOf(r.p), last=G.i>=PER-1;
-  const bd=board({hits:codes(G.res),pts:G.res.map(x=>x.p),total:sum(G.res),cur:-1,left:G.mode==='daily'?'Game No. '+(G.day+1):'Practice',right:'Inning '+(G.i+1)+' of '+PER});
+  const bd=board({hits:codes(G.res),pts:G.res.map(x=>x.p),total:sum(G.res),cur:-1,left:G.mode==='daily'?'Game '+gameNo(G.day):'Practice',right:'Inning '+(G.i+1)+' of '+PER});
   const old=$('.play .board');if(old)old.replaceWith(bd);
   const bar=$('#tbar');if(bar)bar.style.transform='scaleX(0)';
   const sec=$('#tsec');if(sec)sec.textContent='';
@@ -814,7 +835,7 @@ function finish(){
     if(rec&&!rec.done){
       rec.done=true;rec.total=total;rec.hits=hits;
       const st=S.stats;st.games++;st.sum+=total;st.best=Math.max(st.best,total);
-      st.streak=st.last===G.day-1?st.streak+1:1;st.last=G.day;
+      if(st.last!==G.day){st.streak=st.last===G.day-1?st.streak+1:1;st.last=G.day}
       save();postScores();
     }
     return renderHome();
@@ -870,7 +891,7 @@ async function renderStandings(){
   if(rows){
     items=rows.map(r=>{
       const days=r.days&&typeof r.days==='object'?r.days:{};
-      if(lbTab==='today'){const x=days[d];return x&&{id:r.id,nick:r.nick,score:Number(x.s)||0,sub:String(x.h||'').slice(0,40)}}
+      if(lbTab==='today'){const x=days[d];return x&&(Number(x.g)||0)===dealOf(d)&&{id:r.id,nick:r.nick,score:Number(x.s)||0,sub:String(x.h||'').slice(0,40)}}
       if(lbTab==='week'){let s=0,n=0;for(let k=d-6;k<=d;k++)if(days[k]){s+=Number(days[k].s)||0;n++}
         return n?{id:r.id,nick:r.nick,score:s,sub:n+(n===1?' game':' games')}:null}
       const g=Number(r.games)||0, t=Number(r.sum)||0;
@@ -894,8 +915,9 @@ async function renderStandings(){
 function onRows(){
   const m=myRow(), d=today();
   // Finished today's game on another device: lock it here too.
-  if(m&&m.days&&m.days[d]&&!(S.days[d]&&S.days[d].done)&&!(G&&G.mode==='daily')){
-    S.days[d]={done:true,remote:true,total:Number(m.days[d].s)||0,hits:String(m.days[d].h||'').split(' ').filter(Boolean).slice(0,PER),
+  const here=recOf(d);
+  if(m&&m.days&&m.days[d]&&(Number(m.days[d].g)||0)===dealOf(d)&&!(here&&here.done)&&!(G&&G.mode==='daily')){
+    S.days[d]={done:true,remote:true,deal:dealOf(d),total:Number(m.days[d].s)||0,hits:String(m.days[d].h||'').split(' ').filter(Boolean).slice(0,PER),
       pts:Array.isArray(m.days[d].p)?m.days[d].p.slice(0,PER).map(n=>Number(n)||0):null,ids:[],res:[]};
     save();if(view==='home')return renderHome();
   }
@@ -912,9 +934,14 @@ function postScores(){
     const pruned=c.pruned==null?-1:Number(c.pruned);
     Object.keys(S.days).map(Number).sort((a,b)=>a-b).forEach(d=>{
       const rec=S.days[d];
-      if(!rec.done||rec.remote||c.days[d]||d<=pruned)return;
-      c.days[d]={s:rec.total,h:rec.hits.join(' '),p:rec.res.map(r=>r.p)};
-      c.games=(Number(c.games)||0)+1;c.sum=(Number(c.sum)||0)+rec.total;c.best=Math.max(Number(c.best)||0,rec.total);
+      const dl=rec.deal||0, old=c.days[d];
+      if(!rec.done||rec.remote||d<=pruned||dl!==dealOf(d))return;
+      if(old&&(Number(old.g)||0)>=dl)return;
+      c.days[d]={s:rec.total,h:rec.hits.join(' '),p:rec.res.map(r=>r.p),g:dl};
+      // A later round replaces that day's earlier score instead of counting twice.
+      if(old)c.sum=Math.max(0,(Number(c.sum)||0)-(Number(old.s)||0))+rec.total;
+      else{c.games=(Number(c.games)||0)+1;c.sum=(Number(c.sum)||0)+rec.total}
+      c.best=Math.max(Number(c.best)||0,rec.total);
       const last=c.last==null?-1:Number(c.last);
       if(d>last){c.streak=last===d-1?(Number(c.streak)||0)+1:1;c.last=d}
       changed=true;
