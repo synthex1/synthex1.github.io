@@ -312,6 +312,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .toast { position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 30px); background: var(--ink); color: #062230; font-weight: 700; padding: 10px 16px; border-radius: 999px; opacity: 0; transition: .25s; pointer-events: none; z-index: 60; max-width: 90vw; text-align: center; font-size: 14px; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .foot { margin-top: 34px; text-align: center; color: var(--muted); font-size: 12px; }
+.units { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; }
+.units button { border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-weight: 700; font-size: 13px; border-radius: 999px; padding: 5px 14px; min-width: 44px; }
+.units button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #062230; }
 .save-note { display: block; margin: 8px auto 0; padding: 6px 10px; border: 0; background: none; color: var(--accent); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
 .sv-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
 .sv-row input { flex: 1; min-width: 0; }

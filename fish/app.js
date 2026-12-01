@@ -38,6 +38,7 @@
       col: { coins: 0, bait: 0, useBait: false, caught: {}, seen: {}, unlocked: ['pond'], area: 'pond', gear: { rod: 0, reel: 0, line: 0, lure: 0 } },
       tank: { size: 0, fish: [], decor: {}, set: false },
       style: { rod: 'classic', float: 'classic', own: {} },
+      units: 'kg',
       bounty: { day: 0, id: '', done: false }
     };
   }
@@ -74,6 +75,7 @@
     o.tank.fish = (Array.isArray(tk.fish) ? tk.fish : []).filter((id, n, arr) => typeof id === 'string' && BY_ID[id] && arr.indexOf(id) === n).slice(0, 40);
     DECOR.forEach(x => { if (x.id in dc) o.tank.decor[x.id] = dc[x.id] ? 1 : 0; });
     o.tank.set = !!tk.set;
+    o.units = raw.units === 'lb' ? 'lb' : 'kg';
     const sty = obj(raw.style), own = obj(sty.own);
     ['rod', 'float'].forEach(kind => {
       LOOKS[kind].forEach(x => { const n = int(own[kind + ':' + x.id], 0, 0, 1e6); if (x.cost && n) o.style.own[kind + ':' + x.id] = n; });
@@ -135,6 +137,7 @@
     DECOR.forEach(x => { if (x.id in L.tank.decor) M.tank.decor[x.id] = L.tank.decor[x.id]; else if (x.id in R.tank.decor) M.tank.decor[x.id] = R.tank.decor[x.id]; });
     M.tank.fish = (L.tank.fish.length || L.tank.set ? L.tank.fish : R.tank.fish).filter(id => c.caught[id]);
     M.tank.set = L.tank.set || R.tank.set;
+    M.units = !L.base && L.units === 'kg' ? R.units : L.units;
     // rod and float looks: everything bought is kept; what is fitted is this device's choice
     // (each is a count: odd means owned, even means bought and returned, and the higher count is the later word)
     [L, R].forEach(src => Object.keys(src.style.own).forEach(k => { M.style.own[k] = Math.max(M.style.own[k] || 0, src.style.own[k]); }));
@@ -150,9 +153,9 @@
   /* --- the account copy --- */
   const SLOT_KEY = 'fathom.slot';
   let cloudRef = null, cloudDb = null, cloudKind = 'local', cloudOn = false, canName = false, slot = '', cloudBusy = false, cloudDirty = false, pushTimer = null, pushQueued = false, lastPull = 0;
-  const bodyOf = X => ({ v: 1, t: X.t, seenHelp: X.seenHelp, daily: X.daily, col: X.col, tank: X.tank, bounty: X.bounty, style: X.style });
+  const bodyOf = X => ({ v: 1, t: X.t, seenHelp: X.seenHelp, daily: X.daily, col: X.col, tank: X.tank, bounty: X.bounty, style: X.style, units: X.units });
   const cloudBody = () => JSON.parse(JSON.stringify(bodyOf(S)));
-  function applyMerged(M) { S.base = M.base; S.seenHelp = M.seenHelp; S.daily = M.daily; S.col = M.col; S.tank = M.tank; S.bounty = M.bounty; S.style = M.style; }
+  function applyMerged(M) { S.base = M.base; S.seenHelp = M.seenHelp; S.daily = M.daily; S.col = M.col; S.tank = M.tank; S.bounty = M.bounty; S.style = M.style; S.units = M.units; }
   const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, key) => { o[key] = x[key]; return o; }, {}) : x));
   const within = (p, ms) => Promise.race([p, new Promise((res, rej) => setTimeout(() => rej({ code: 'unavailable' }), ms))]);
   /* kind: 'account' (the player's private save), 'named' (a save the player
@@ -281,13 +284,22 @@
   /* ---------------- formatting ---------------- */
   const trim = (n, d) => String(+n.toFixed(d));
   function fmtLen(cm) { return cm >= 1000 ? trim(cm / 100, 1) + ' m' : Math.round(cm) + ' cm'; }
+  /* Weights are stored in kilograms and shown in the player's chosen unit. */
+  function fmtLb(lb, fine) {
+    if (lb < 1) return Math.max(0.1, +(lb * 16).toFixed(1)) + ' oz';
+    if (lb < 10) return trim(lb, fine ? 2 : 1) + ' lb';
+    if (lb < 100) return trim(lb, fine ? 1 : 0) + ' lb';
+    return Math.round(lb).toLocaleString() + ' lb';
+  }
   function fmtKg(kg) {
+    if (S.units === 'lb') return fmtLb(kg * 2.20462, false);
     if (kg < 1) return Math.round(kg * 1000) + ' g';
     if (kg >= 1000) return trim(kg / 1000, 1) + ' t';
     return trim(kg, 1) + ' kg';
   }
   function fmtCatchLen(cm) { return cm >= 100 ? trim(cm / 100, 2) + ' m' : trim(cm, 1) + ' cm'; }
   function fmtCatchKg(kg) {
+    if (S.units === 'lb') return fmtLb(kg * 2.20462, true);
     if (kg < 1) return Math.max(1, Math.round(kg * 1000)) + ' g';
     if (kg >= 1000) return trim(kg / 1000, 2) + ' t';
     return trim(kg, kg < 10 ? 2 : 1) + ' kg';
@@ -606,6 +618,14 @@
     });
   }
   $('save-note').addEventListener('click', showSaves);
+  function renderUnits() {
+    document.querySelectorAll('[data-units]').forEach(b => b.setAttribute('aria-pressed', b.dataset.units === S.units));
+  }
+  document.querySelectorAll('[data-units]').forEach(b => b.addEventListener('click', () => {
+    if (S.units === b.dataset.units) return;
+    S.units = b.dataset.units; save();
+    refreshView();
+  }));
   $('btn-help').addEventListener('click', showHelp);
   $('btn-stats').addEventListener('click', showStats);
 
@@ -1171,12 +1191,14 @@
     if (currentTab === 'fish') renderFishing();
     if (currentTab === 'journal') renderJournal();
     if (currentTab === 'tank') renderTank();
+    renderUnits();
     if (S.seenHelp && $('help-ok')) closeModal();
   }
 
   setPhase('idle');
   renderDaily();
   setCloud('local');
+  renderUnits();
   if (!S.seenHelp) showHelp();
   initCloud();
 
