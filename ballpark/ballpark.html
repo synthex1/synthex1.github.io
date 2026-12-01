@@ -188,305 +188,27 @@ ol{padding:0;list-style:none}
 @media (prefers-reduced-motion: reduce){.pin{animation:none}}
 </style>
 
-<main id="app"></main>
+<main id="app"><div class="col"><header class="mast"><h1 class="word">Ballpark</h1><p class="tag">Nine innings of educated guessing</p></header><p class="hint">Loading today’s questions…</p></div></main>
 
 <script>
 (function(){
 'use strict';
 
 /* ---------- question bank ---------- */
-// R = scored on the ratio guess/answer (t = decades of error that score zero)
-// L = scored on the plain difference (span = difference that scores zero); Y = a year
-const BANK=[];
-const R=(id,c,q,a,u,t,n,o)=>BANK.push(Object.assign({id,c,q,a,u,t,n:n||''},o));
-const L=(id,c,q,a,u,span,n,o)=>BANK.push(Object.assign({id,c,q,a,u,span,n:n||'',lin:1},o));
-const Y=(id,c,q,a,span,n)=>BANK.push({id,c,q,a,u:'year',span,n:n||'',lin:1,y:1});
-
-R('moon-dist','Space','How far away is the Moon, on average?',384400,'km',.5,'Light makes the trip in about 1.3 seconds.');
-R('earth-diam','Space','How wide is the Earth at the equator?',12756,'km',.4,'It is very slightly narrower from pole to pole.');
-R('sun-width','Space','How many Earths would fit side by side across the face of the Sun?',109,'',.5,'The Sun holds 99.8% of the mass of the solar system.');
-R('sunlight','Space','How many minutes does sunlight take to reach Earth?',8.3,'minutes',.5,'About 499 seconds.');
-Y('moon-landing','Space','In what year did people first walk on the Moon?',1969,20,'Apollo 11 landed on 20 July.');
-R('light-speed','Space','How fast does light travel in a vacuum?',299792,'km/s',.5,'Fast enough to circle the Earth about seven and a half times in a second.');
-R('neptune-year','Space','How many Earth years does Neptune take to orbit the Sun?',165,'years',.5,'It has completed just one orbit since it was discovered in 1846.');
-R('halley','Space','How many years does Halley’s Comet take to come back around?',76,'years',.4,'Last seen in 1986, due back in 2061.');
-R('universe-age','Space','How old is the universe?',13.8e9,'years',.5,'Measured from the afterglow of the Big Bang.');
-R('earth-age','Space','How old is the Earth?',4.54e9,'years',.5,'Dated from meteorites that formed alongside it.');
-R('moonwalkers','Space','How many people have walked on the Moon?',12,'',.5,'All of them between 1969 and 1972.');
-R('sun-temp','Space','How hot is the visible surface of the Sun?',5500,'C',.5,'The core is around 15 million degrees.');
-R('moon-diam','Space','How wide is the Moon?',3474,'km',.5,'A little over a quarter of the width of the Earth.');
-Y('pluto','Space','In what year was Pluto reclassified as a dwarf planet?',2006,15,'Astronomers voted on it that August.');
-Y('sputnik','Space','In what year was Sputnik, the first artificial satellite, launched?',1957,20,'It stayed in orbit for three months.');
-R('iss-speed','Space','How fast does the International Space Station travel?',27600,'km/h',.5,'It laps the planet roughly every 90 minutes.');
-R('iss-alt','Space','How high above the Earth does the International Space Station orbit?',400,'km',.5,'The altitude sags and gets boosted back up every few months.');
-R('sun-dist','Space','How far is the Earth from the Sun, on average?',149.6e6,'km',.5,'This distance defines one astronomical unit.');
-R('earths-in-sun','Space','How many Earths could fit inside the Sun by volume?',1.3e6,'',1,'The usual figure is 1.3 million.');
-R('proxima','Space','How many light-years away is the nearest star other than the Sun?',4.24,'light-years',.5,'Proxima Centauri, a small red dwarf.');
-R('milky-way','Space','About how many stars are in the Milky Way?',200e9,'',1.5,'Estimates run from 100 billion to 400 billion.');
-R('moon-gravity','Space','The Moon’s surface gravity is what percentage of Earth’s?',16.6,'%',.5,'About one sixth.');
-Y('hubble','Space','In what year was the Hubble Space Telescope launched?',1990,20,'Astronauts fitted corrective optics in 1993.');
-R('moon-orbit','Space','How many days does the Moon take to orbit the Earth?',27.3,'days',.4,'New moon to new moon takes 29.5 days, because the Earth is moving too.');
-Y('voyager','Space','In what year were the Voyager probes launched?',1977,20,'Voyager 1 is now the most distant human-made object.');
-R('mercury-year','Space','How many Earth days long is a year on Mercury?',88,'days',.4,'The shortest year of any planet.');
-R('earth-orbit-speed','Space','How fast does the Earth move along its orbit around the Sun?',107000,'km/h',.6,'Roughly 30 km, or 19 miles, every second.');
-R('earth-spin','Space','How fast is the ground at the equator moving because of the Earth’s spin?',1670,'km/h',.5,'One full circumference every 24 hours.');
-
-R('everest','Earth','How tall is Mount Everest?',8849,'m',.4,'China and Nepal agreed a joint new measurement in 2020.');
-R('mariana','Earth','How deep is the deepest point in the ocean?',10935,'m',.4,'Challenger Deep, in the Mariana Trench.');
-R('nile','Earth','How long is the Nile?',6650,'km',.5,'It flows north through eleven countries.');
-R('un','Earth','How many member states does the United Nations have?',193,'',.4,'South Sudan was the most recent to join, in 2011.');
-R('africa','Earth','How many countries are in Africa?',54,'',.4,'More than any other continent.');
-R('russia-tz','Earth','How many time zones does Russia span?',11,'',.4,'From Kaliningrad to Kamchatka.');
-R('water-cover','Earth','What percentage of the Earth’s surface is covered by water?',71,'%',.4,'Nearly all of it is ocean.');
-R('sahara','Earth','How large is the Sahara desert?',9.2e6,'km2',.6,'Comparable to the whole of the United States.');
-R('equator','Earth','How long is the equator?',40075,'km',.4,'The metre was first defined as one ten-millionth of the distance from pole to equator.');
-R('great-wall','Earth','How long is the Great Wall of China, counting every section ever built?',21196,'km',.7,'The figure comes from a five-year survey published in 2012.');
-R('angel-falls','Earth','How tall is Angel Falls, the highest waterfall on Earth?',979,'m',.5,'In Venezuela, named after the pilot Jimmie Angel.');
-L('hottest','Earth','What is the highest air temperature ever recorded on Earth?',56.7,'C',25,'Death Valley, California, on 10 July 1913.');
-L('coldest','Earth','What is the lowest natural temperature ever recorded at ground level?',-89.2,'C',50,'Vostok Station, Antarctica, in July 1983.',{neg:1});
-R('baikal','Earth','How deep is Lake Baikal, the deepest lake in the world?',1642,'m',.5,'It holds about a fifth of the world’s unfrozen fresh water.');
-R('fresh-water','Earth','What percentage of the Earth’s water is fresh water?',2.5,'%',.5,'Most of that is locked up in ice.');
-R('australia','Earth','What is the area of Australia?',7.69e6,'km2',.5,'The sixth-largest country in the world.');
-R('philippines','Earth','How many islands make up the Philippines?',7641,'',.7,'The count rose from 7,107 after a 2016 survey.');
-R('kilimanjaro','Earth','How tall is Mount Kilimanjaro?',5895,'m',.4,'The highest free-standing mountain in the world.');
-R('dover','Earth','How wide is the English Channel at its narrowest point?',33,'km',.5,'The Strait of Dover.');
-R('panama-len','Earth','How long is the Panama Canal?',82,'km',.5,'A transit takes eight to ten hours.');
-R('suez-len','Earth','How long is the Suez Canal?',193,'km',.5,'It has no locks.');
-Y('panama-year','Earth','In what year did the Panama Canal open?',1914,40,'Two weeks after the First World War began.');
-R('iceland','Earth','How many people live in Iceland?',390000,'',.6,'About two thirds of them live in or around Reykjavík.');
-Y('billion','Earth','In roughly what year did the world population first reach one billion?',1804,100,'The second billion took until 1927.');
-R('pop-1900','Earth','What was the world population in 1900?',1.6e9,'',.5,'It has grown about fivefold since.');
-R('languages','Earth','How many living languages are spoken in the world today?',7100,'',.7,'Around 40% of them are endangered.');
-R('trans-sib','Earth','How long is the Trans-Siberian Railway from Moscow to Vladivostok?',9289,'km',.5,'The through train takes about seven days.');
-R('lon-nyc','Earth','How far is London from New York in a straight line?',5570,'km',.4,'About seven and a half hours by jet.');
-R('finland','Earth','Finland is called the land of a thousand lakes. How many does it have?',187888,'',1,'Counting every lake larger than 500 square metres.');
-R('ocean-depth','Earth','What is the average depth of the ocean?',3700,'m',.5,'Deeper than most people guess.');
-R('us-parks','Earth','How many national parks does the United States have?',63,'',.5,'New River Gorge was the latest addition, in 2020.');
-R('trees','Earth','About how many trees are there on Earth?',3e12,'',1.5,'A 2015 study counted roughly 400 for every person.');
-R('hyperion','Earth','How tall is the tallest known living tree?',116,'m',.4,'A coast redwood in California named Hyperion.');
-R('methuselah','Earth','How old is the oldest known individual living tree?',4850,'years',.5,'A bristlecone pine in California called Methuselah.');
-
-Y('rome','History','In what year did the Western Roman Empire fall?',476,300,'The last emperor, Romulus Augustulus, was deposed.');
-Y('magna','History','In what year was Magna Carta sealed?',1215,200,'At Runnymede, by King John.');
-Y('columbus','History','In what year did Columbus first cross the Atlantic?',1492,100,'He made landfall in the Bahamas on 12 October.');
-Y('gutenberg','History','In roughly what year was the Gutenberg Bible printed?',1455,150,'Around 180 copies were made.');
-Y('french-rev','History','In what year did the French Revolution begin?',1789,60,'The Bastille was stormed on 14 July.');
-Y('us-indep','History','In what year was the US Declaration of Independence adopted?',1776,60,'');
-Y('wall-fell','History','In what year did the Berlin Wall fall?',1989,20,'On the night of 9 November.');
-Y('wall-built','History','In what year was the Berlin Wall built?',1961,20,'Construction began overnight on 13 August.');
-Y('titanic','History','In what year did the Titanic sink?',1912,30,'On its maiden voyage, in the early hours of 15 April.');
-Y('wright','History','In what year did the Wright brothers make the first powered flight?',1903,30,'The first hop lasted 12 seconds.');
-Y('ww2','History','In what year did the Second World War end?',1945,20,'');
-Y('london-fire','History','In what year was the Great Fire of London?',1666,150,'It started in a bakery on Pudding Lane.');
-Y('hastings','History','In what year was the Battle of Hastings?',1066,200,'');
-Y('black-death','History','In what year did the Black Death reach Europe?',1347,200,'It arrived by ship in Sicily.');
-Y('olympics','History','In what year were the first modern Olympic Games held?',1896,50,'In Athens, with 14 nations taking part.');
-Y('telephone','History','In what year was the telephone patented?',1876,50,'By Alexander Graham Bell.');
-Y('chernobyl','History','In what year was the Chernobyl disaster?',1986,20,'');
-Y('pompeii','History','In what year did Vesuvius bury Pompeii?',79,300,'');
-Y('russian-rev','History','In what year was the Russian Revolution?',1917,30,'');
-Y('origin','History','In what year was Darwin’s On the Origin of Species published?',1859,60,'The first printing sold out straight away.');
-Y('penicillin','History','In what year did Alexander Fleming discover penicillin?',1928,40,'');
-Y('mona-lisa','History','In roughly what year did Leonardo begin painting the Mona Lisa?',1503,150,'He kept working on it for years.');
-Y('shakespeare','History','In what year was Shakespeare born?',1564,100,'The same year as Galileo.');
-Y('machu','History','In roughly what year was Machu Picchu built?',1450,300,'For the Inca emperor Pachacuti.');
-Y('mandela','History','In what year was Nelson Mandela released from prison?',1990,15,'After 27 years.');
-Y('eiffel-year','History','In what year was the Eiffel Tower completed?',1889,50,'Built for that year’s World’s Fair.');
-Y('nobel','History','In what year were the first Nobel Prizes awarded?',1901,50,'');
-Y('euro','History','In what year did euro notes and coins enter circulation?',2002,15,'');
-Y('lindbergh','History','In what year did Charles Lindbergh fly solo across the Atlantic?',1927,30,'New York to Paris in 33 and a half hours.');
-Y('constantinople','History','In what year did Constantinople fall to the Ottomans?',1453,200,'');
-Y('rosetta','History','In what year was the Rosetta Stone discovered?',1799,100,'By soldiers in Napoleon’s army in Egypt.');
-Y('heart','History','In what year was the first human heart transplant performed?',1967,30,'By Christiaan Barnard in Cape Town.');
-Y('dna','History','In what year was the double-helix structure of DNA published?',1953,30,'');
-Y('everest-summit','History','In what year was Mount Everest first climbed?',1953,30,'By Edmund Hillary and Tenzing Norgay.');
-Y('crash','History','In what year was the Wall Street Crash?',1929,25,'');
-Y('photo','History','In roughly what year was the oldest surviving photograph taken?',1826,80,'The exposure took several hours.');
-Y('ivf','History','In what year was the first baby conceived by IVF born?',1978,25,'Louise Brown, in England.');
-Y('dolly','History','In what year was Dolly the sheep born?',1996,20,'The first mammal cloned from an adult cell.');
-Y('oxford','History','In roughly what year did teaching begin at Oxford?',1096,300,'The oldest university in the English-speaking world.');
-Y('harvard','History','In what year was Harvard founded?',1636,150,'');
-R('hundred-years','History','How many years did the Hundred Years’ War last?',116,'years',.3,'From 1337 to 1453.');
-R('elizabeth','History','For how many years did Queen Elizabeth II reign?',70,'years',.3,'The longest reign of any British monarch.');
-R('zanzibar','History','How many minutes did the shortest war in history last?',38,'minutes',.7,'The Anglo-Zanzibar War of 1896.');
-R('pyramid-age','History','How many years ago was the Great Pyramid of Giza completed?',4600,'years',.4,'Around 2560 BC.');
-R('stonehenge','History','How many years ago did building begin at Stonehenge?',5000,'years',.4,'Around 3000 BC.');
-R('alaska','History','How much did the United States pay Russia for Alaska in 1867?',7.2e6,'US dollars',.8,'About two cents an acre.');
-R('louisiana','History','How much did the United States pay France for the Louisiana Purchase?',15e6,'US dollars',.8,'It doubled the size of the country in 1803.');
-R('notre-dame','History','How many years did Notre-Dame de Paris take to build?',182,'years',.5,'From 1163 to 1345.');
-
-Y('iphone','Tech','In what year did the first iPhone go on sale?',2007,12,'');
-Y('website','Tech','In what year did the first website go live?',1991,15,'Built by Tim Berners-Lee at CERN.');
-Y('email','Tech','In what year was the first email sent between two computers?',1971,25,'Ray Tomlinson also picked the @ sign.');
-Y('youtube','Tech','In what year was YouTube founded?',2005,12,'');
-Y('google','Tech','In what year was Google founded?',1998,12,'');
-Y('sms','Tech','In what year was the first text message sent?',1992,15,'It read “Merry Christmas”.');
-Y('wikipedia','Tech','In what year did Wikipedia launch?',2001,12,'');
-Y('tetris','Tech','In what year was Tetris created?',1984,15,'By Alexey Pajitnov in Moscow.');
-Y('rubik','Tech','In what year was the Rubik’s Cube invented?',1974,20,'');
-Y('lego','Tech','In what year was the modern Lego brick patented?',1958,30,'Bricks from that year still fit today’s.');
-Y('nintendo','Tech','In what year was Nintendo founded?',1889,100,'It began as a maker of playing cards.');
-R('wiki-articles','Tech','How many articles does the English Wikipedia have?',7e6,'',.6,'It passed seven million in 2025.');
-R('bitcoin','Tech','What is the maximum number of bitcoins that can ever exist?',21e6,'',.5,'');
-R('tweet','Tech','How many characters could an original tweet contain?',140,'',.3,'The limit doubled in 2017.');
-R('two-20','Tech','What is 2 to the power of 20?',1048576,'',.3,'The number of bytes in a mebibyte.');
-
-R('bones','Body','How many bones are in the adult human body?',206,'',.4,'More than half are in the hands and feet.');
-R('teeth','Body','How many teeth are in a full adult set?',32,'',.3,'Including four wisdom teeth.');
-R('heartbeats','Body','How many times does a heart beat in a day?',100000,'',.6,'At a typical 70 beats a minute.');
-R('intestine','Body','How long is the small intestine?',6,'m',.5,'Several times the height of its owner.');
-R('body-water','Body','What percentage of an adult body is water?',60,'%',.3,'');
-R('cells','Body','About how many cells make up a human body?',37e12,'',1.5,'Most of them are red blood cells.');
-R('blood','Body','How much blood is in an adult body?',5,'L',.4,'About 7% of body weight.');
-R('muscles','Body','How many muscles are in the human body?',600,'',.5,'The exact count depends on how you divide them.');
-R('breaths','Body','How many breaths does a person take in a day?',22000,'',.7,'');
-R('hairs','Body','How many hairs are on a typical human head?',100000,'',.7,'');
-R('chromosomes','Body','How many chromosomes are in a human cell?',46,'',.3,'In 23 pairs.');
-R('brain','Body','How much does an adult human brain weigh?',1.4,'kg',.4,'It uses about a fifth of the body’s energy.');
-L('chimp','Body','What percentage of our DNA do we share with chimpanzees?',98.8,'%',15,'');
-R('genes','Body','How many protein-coding genes are in the human genome?',20000,'',.7,'Rice has roughly twice as many.');
-R('base-pairs','Body','How many base pairs are in the human genome?',3.1e9,'',1,'');
-R('neurons','Body','How many neurons are in the human brain?',86e9,'',1,'');
-R('lifetime-beats','Body','How many times does a heart beat in an average lifetime?',2.5e9,'',1,'');
-R('dna-length','Body','How long is the DNA in a single human cell if stretched out?',2,'m',.7,'It is packed into a nucleus a few thousandths of a millimetre wide.');
-R('wadlow','Body','How tall was the tallest person ever measured?',272,'cm',.15,'Robert Wadlow of Illinois, who died in 1940.');
-R('calment','Body','How old was the oldest person whose age has been verified?',122,'years',.15,'Jeanne Calment of France, who died in 1997.');
-R('fat','Body','How many kilocalories are stored in a kilogram of body fat?',7700,'kcal',.6,'');
-
-R('cheetah','Wildlife','What is the top speed of a cheetah?',110,'km/h',.5,'It can only hold it for a few hundred metres.');
-R('blue-whale','Wildlife','How long are the largest blue whales?',30,'m',.4,'The largest animal known to have lived.');
-R('hummingbird','Wildlife','How many times a minute can a hummingbird’s heart beat?',1200,'',.6,'');
-R('birds','Wildlife','How many species of bird are there?',11000,'',.6,'');
-R('giraffe','Wildlife','How tall can a giraffe grow?',5.5,'m',.4,'');
-R('elephant-preg','Wildlife','How many months does an elephant pregnancy last?',22,'months',.4,'The longest of any land mammal.');
-R('falcon','Wildlife','What is the fastest recorded dive of a peregrine falcon?',389,'km/h',.5,'The fastest animal on record.');
-R('honey','Wildlife','How many flowers do honeybees visit to make one pound (454 g) of honey?',2e6,'',1,'');
-R('sharks','Wildlife','How many species of shark are there?',500,'',.6,'A little over 500 are known.');
-R('tern','Wildlife','How far does an Arctic tern migrate in a year?',70000,'km',.7,'From the Arctic to the Antarctic and back.');
-R('elephant','Wildlife','How much does an adult male African elephant weigh?',6000,'kg',.5,'');
-R('ants','Wildlife','How many ants are there for every human on Earth?',2.5e6,'',1.5,'A 2022 estimate put the total at 20 quadrillion.');
-R('fly','Wildlife','How many times a second does a housefly beat its wings?',200,'',.7,'');
-R('koala','Wildlife','How many hours a day does a koala sleep?',20,'hours',.3,'Eucalyptus leaves give very little energy.');
-R('shark-teeth','Wildlife','How many teeth does a great white shark have at one time?',300,'',.7,'Arranged in several rows.');
-R('penguin','Wildlife','How deep is the deepest recorded dive by an emperor penguin?',564,'m',.6,'');
-R('albatross','Wildlife','What is the wingspan of a wandering albatross?',3.5,'m',.4,'The widest of any living bird.');
-R('beetles','Wildlife','How many species of beetle have been described?',400000,'',1,'About a quarter of all known animal species.');
-R('octopus','Wildlife','How many neurons does an octopus have?',500e6,'',1,'Most of them are in its arms.');
-
-R('burj','Built','How tall is the Burj Khalifa?',828,'m',.4,'The tallest building in the world since 2010.');
-R('eiffel','Built','How tall is the Eiffel Tower?',330,'m',.4,'It grew slightly in 2022 when a new antenna was fitted.');
-R('eiffel-steps','Built','How many steps lead to the top of the Eiffel Tower?',1665,'',.5,'');
-R('liberty','Built','How tall is the Statue of Liberty, from the ground to the tip of the torch?',93,'m',.4,'');
-R('golden-gate','Built','How long is the Golden Gate Bridge in total?',2737,'m',.5,'');
-R('buckingham','Built','How many rooms are in Buckingham Palace?',775,'',.6,'Including 78 bathrooms.');
-R('pyramid-height','Built','How tall is the Great Pyramid of Giza today?',139,'m',.4,'It has lost some height since it was built.');
-R('chunnel','Built','How long is the Channel Tunnel?',50,'km',.4,'');
-R('esb-windows','Built','How many windows does the Empire State Building have?',6514,'',.7,'');
-R('esb-floors','Built','How many floors does the Empire State Building have?',102,'',.3,'');
-R('wembley','Built','How many seats are in Wembley Stadium?',90000,'',.3,'');
-R('eiffel-weight','Built','How much does the Eiffel Tower weigh?',10100,'t',.7,'');
-R('pyramid-blocks','Built','How many stone blocks make up the Great Pyramid?',2.3e6,'',1,'');
-R('big-ben','Built','How tall is the clock tower that houses Big Ben?',96,'m',.4,'Officially the Elizabeth Tower.');
-R('route66','Built','How long was Route 66, from Chicago to Santa Monica?',3940,'km',.4,'');
-R('tube','Built','How many stations are on the London Underground?',272,'',.5,'');
-R('nyc-subway','Built','How many stations are on the New York City Subway?',472,'',.5,'More than any other metro system.');
-R('a380','Built','What is the maximum number of passengers an Airbus A380 is certified to carry?',853,'',.5,'');
-R('titanic-len','Built','How long was the Titanic?',269,'m',.4,'');
-R('kola','Built','How deep is the deepest hole ever drilled?',12262,'m',.7,'The Kola Superdeep Borehole in Russia, about as wide as a dinner plate.');
-R('tgv','Built','What is the speed record for a train on conventional rails?',574.8,'km/h',.4,'Set by a French TGV in 2007.');
-R('titanic-depth','Built','How deep does the wreck of the Titanic lie?',3800,'m',.5,'');
-R('jet','Built','How fast does a typical passenger jet cruise?',900,'km/h',.3,'');
-R('cruise-alt','Built','How high does a typical passenger jet cruise?',10700,'m',.3,'');
-R('thrust','Built','What is the land speed record?',1228,'km/h',.5,'Set by ThrustSSC in 1997, the first car to break the sound barrier.');
-R('terracotta','Built','How many soldiers are in the Terracotta Army?',8000,'',.7,'');
-R('moai','Built','How many moai statues are on Easter Island?',900,'',.7,'');
-R('bayeux','Built','How long is the Bayeux Tapestry?',68,'m',.5,'');
-R('david','Built','How tall is Michelangelo’s David?',5.17,'m',.4,'');
-R('hollywood','Built','How tall are the letters of the Hollywood Sign?',13.7,'m',.5,'');
-R('organ','Built','How many pipes does the Sydney Opera House grand organ have?',10154,'',.8,'');
-Y('sagrada','Built','In what year did construction of the Sagrada Família begin?',1882,60,'');
-
-R('hundred','Sport','What is the men’s 100 metres world record?',9.58,'seconds',.15,'Usain Bolt, Berlin, 2009.');
-R('dimples','Sport','How many dimples are on a typical golf ball?',336,'',.6,'Designs range from about 300 to 500.');
-R('hoop','Sport','How high is a basketball hoop above the floor?',3.05,'m',.2,'');
-R('fifa','Sport','How many member associations does FIFA have?',211,'',.4,'More than the United Nations has member states.');
-R('snooker','Sport','What is the maximum break in snooker?',147,'',.2,'');
-R('stitches','Sport','How many stitches are on a baseball?',108,'',.5,'Double stitches, sewn by hand.');
-R('cricket','Sport','How long is a cricket pitch?',20.12,'m',.3,'Exactly 22 yards, or one chain.');
-R('bowling','Sport','What is a perfect score in ten-pin bowling?',300,'',.2,'');
-R('tour','Sport','How long is a typical Tour de France?',3400,'km',.5,'');
-R('chess','Sport','How many different first moves can White make in chess?',20,'',.4,'');
-R('indy','Sport','How many laps is the Indianapolis 500?',200,'',.3,'');
-R('phelps','Sport','How many Olympic gold medals did Michael Phelps win?',23,'',.3,'');
-R('serve','Sport','How fast was the fastest tennis serve ever recorded?',263,'km/h',.3,'Sam Groth, 2012.');
-R('rim','Sport','What is the diameter of a basketball hoop?',45.7,'cm',.3,'');
-R('shot','Sport','How heavy is the shot in the men’s Olympic shot put?',7.26,'kg',.4,'');
-R('isner','Sport','How many hours did the longest tennis match in history last?',11,'hours',.4,'Isner v Mahut at Wimbledon in 2010, spread over three days.');
-R('goal','Sport','How wide is a football (soccer) goal?',7.32,'m',.3,'');
-R('bases','Sport','How far apart are the bases on a baseball diamond?',27.43,'m',.25,'');
-R('pitch','Sport','How fast was the fastest pitch recorded in Major League Baseball?',170.3,'km/h',.2,'Aroldis Chapman, 2010.');
-R('bolt','Sport','What top speed did Usain Bolt reach in his 100 metres world record?',44.7,'km/h',.3,'');
-R('marathon','Sport','How long is a marathon?',42.195,'km',.3,'');
-R('eustace','Sport','From what altitude was the highest ever skydive made?',41419,'m',.5,'Alan Eustace, 2014.');
-R('scuba','Sport','How deep is the deepest scuba dive on record?',332,'m',.6,'Ahmed Gabr, 2014. Coming back up took nearly 14 hours.');
-Y('world-cup','Sport','In what year was the first FIFA World Cup held?',1930,40,'Hosted and won by Uruguay.');
-Y('super-bowl','Sport','In what year was the first Super Bowl played?',1967,25,'');
-Y('wimbledon','Sport','In what year was the first Wimbledon championship held?',1877,50,'');
-
-R('piano','Culture','How many keys are on a standard piano?',88,'',.25,'52 white and 36 black.');
-R('plays','Culture','How many plays did Shakespeare write?',37,'',.4,'Scholars count between 37 and 39.');
-R('haydn','Culture','How many numbered symphonies did Haydn write?',104,'',.7,'');
-R('mozart','Culture','How many numbered symphonies did Mozart write?',41,'',.5,'');
-R('tarot','Culture','How many cards are in a tarot deck?',78,'',.3,'');
-R('dice','Culture','How many dots are there in total on a pair of dice?',42,'',.3,'');
-R('scrabble-sq','Culture','How many squares are on a Scrabble board?',225,'',.3,'');
-R('scrabble-tiles','Culture','How many tiles are in an English Scrabble set?',100,'',.3,'');
-R('lego-combos','Culture','In how many ways can six 2×4 Lego bricks of the same colour be combined?',915103765,'',2,'');
-R('hp-words','Culture','How many words are in the first Harry Potter book?',77000,'',.6,'');
-R('titanic-film','Culture','How many minutes long is the film Titanic?',195,'minutes',.3,'');
-R('bond','Culture','How many official James Bond films have been released?',25,'',.3,'From Dr. No in 1962 to No Time to Die in 2021.');
-R('dominoes','Culture','How many tiles are in a standard double-six domino set?',28,'',.3,'');
-R('hawaiian','Culture','How many letters are in the Hawaiian alphabet?',13,'',.4,'Five vowels, seven consonants and the ʻokina.');
-R('greek','Culture','How many letters are in the Greek alphabet?',24,'',.25,'');
-R('oed','Culture','How many words are covered by the Oxford English Dictionary?',600000,'',1,'');
-R('bible','Culture','How many books are in the King James Bible?',66,'',.3,'');
-R('monopoly','Culture','How many spaces are on a Monopoly board?',40,'',.3,'');
-R('oscars','Culture','How many Oscars did the film Titanic win?',11,'',.4,'A record shared with Ben-Hur and The Return of the King.');
-R('phantom','Culture','How many performances did The Phantom of the Opera run for on Broadway?',13981,'',.7,'The longest run in Broadway history, ending in 2023.');
-R('mahjong','Culture','How many tiles are in a standard mahjong set?',144,'',.3,'');
-R('harp','Culture','How many strings does a concert harp have?',47,'',.4,'');
-R('popes','Culture','Counting Leo XIV, how many popes have there been?',267,'',.5,'');
-R('constitution','Culture','How many words are in the original US Constitution?',4543,'',.8,'Signatures included.');
-R('longest-word','Culture','How many letters are in the longest word in major English dictionaries?',45,'',.4,'Pneumonoultramicroscopicsilicovolcanoconiosis, a lung disease.');
-R('eu','Culture','How many member states does the European Union have?',27,'',.3,'');
-R('eurozone','Culture','How many European Union countries use the euro?',21,'',.4,'Bulgaria became the 21st in January 2026.');
-Y('star-wars','Culture','In what year was the first Star Wars film released?',1977,20,'');
-Y('harry-potter','Culture','In what year was the first Harry Potter book published?',1997,15,'');
-Y('beatles','Culture','In what year did the Beatles break up?',1970,15,'');
-Y('coke','Culture','In what year was Coca-Cola invented?',1886,60,'By an Atlanta pharmacist, John Pemberton.');
-
-R('sound','Science','How fast does sound travel through air at room temperature?',343,'m/s',.4,'');
-L('everest-boil','Science','At what temperature does water boil at the summit of Everest?',70,'C',30,'Low air pressure makes it hard to cook anything properly up there.');
-L('abs-zero','Science','How cold is absolute zero?',-273.15,'C',150,'Nothing can be colder.',{neg:1});
-R('iron','Science','At what temperature does iron melt?',1538,'C',.4,'');
-R('gold','Science','At what temperature does gold melt?',1064,'C',.4,'');
-R('lightning','Science','How hot is a bolt of lightning?',28000,'C',.7,'About five times hotter than the surface of the Sun.');
-R('sec-day','Science','How many seconds are in a day?',86400,'',.3,'');
-R('min-year','Science','How many minutes are in a year?',525600,'',.3,'');
-R('googol','Science','How many zeros are in a googol?',100,'',.3,'');
-R('c14','Science','What is the half-life of carbon-14?',5730,'years',.5,'Which is why radiocarbon dating reaches back about 50,000 years.');
-R('gold-density','Science','How many times denser than water is gold?',19.3,'',.4,'');
-R('cloud','Science','How much does the water in a typical fair-weather cumulus cloud weigh?',500,'t',1.5,'');
-R('pi','Science','What is the record for digits of pi recited from memory?',70000,'',1,'Rajveer Meena, 2015. It took nearly ten hours.');
-R('birthday','Science','How many people must be in a room for a better-than-even chance that two share a birthday?',23,'',.5,'');
-R('core','Science','How hot is the centre of the Earth?',5200,'C',.5,'About as hot as the surface of the Sun.');
-R('pool','Science','How much water does an Olympic swimming pool hold?',2.5e6,'L',.7,'');
-R('hours-year','Science','How many hours are in a year?',8760,'',.3,'');
-R('oxygen','Science','What percentage of the air is oxygen?',21,'%',.3,'');
-R('nitrogen','Science','What percentage of the air is nitrogen?',78,'%',.25,'');
-R('elements','Science','How many elements are in the periodic table?',118,'',.25,'');
-
-const BY=Object.fromEntries(BANK.map(q=>[q.id,q]));
+// Loaded from questions.json, one record per line: id, c (category), q (question),
+// a (answer), u (unit), then either t (scored on the ratio guess/answer; t is the
+// number of powers of ten that used to score zero) or span + lin (scored on the plain
+// difference). y marks a year, neg allows a negative answer, n is the note shown at
+// the reveal. Only ever ADD records at the end of the file: the order of the first
+// LEGACY_N decides the games already played, and the order of the first CORE_N decides
+// the schedule everyone is part-way through.
+const LEGACY_N=274, CORE_N=1602;
+let BANK=[], BY={}, OLD=[];
+function setBank(list){BANK=list;BY=Object.fromEntries(BANK.map(q=>[q.id,q]));OLD=BANK.slice(0,LEGACY_N)}
+function loadBank(){
+  return fetch('questions.json').then(r=>{if(!r.ok)throw new Error('questions '+r.status);return r.json()})
+    .then(list=>{if(!Array.isArray(list)||list.length<LEGACY_N)throw new Error('questions incomplete');setBank(list)});
+}
 
 /* ---------- rules of the game ---------- */
 const PER=9, LIMIT=30000, MAXPTS=PER*1000, KEY='ballpark.v1', DZ=0.0086;
@@ -513,44 +235,90 @@ function dateLabel(){try{return new Date().toLocaleDateString(undefined,{weekday
 
 function rng(seed){let a=seed>>>0;return function(){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-const DPC=Math.floor(BANK.length/PER), orders={};
-// Each cycle deals the whole bank once, with categories spread evenly through it.
-function cycleOrder(c){
-  if(orders[c])return orders[c];
-  const r=rng(0xBA11+c*7919), by={};
-  BANK.forEach(q=>(by[q.c]=by[q.c]||[]).push(q.id));
-  const pos=[];
+// An order through a list of questions with its categories spread evenly along it.
+function spread(list,r){
+  const by={}, pos=[];
+  list.forEach(q=>(by[q.c]=by[q.c]||[]).push(q.id));
   Object.keys(by).sort().forEach(k=>{const a=shuffle(by[k],r);a.forEach((id,j)=>pos.push([(j+r())/a.length,id]))});
   pos.sort((x,y)=>x[0]-y[0]||(x[1]<y[1]?-1:1));
-  return orders[c]=pos.map(p=>p[1]);
+  return pos.map(p=>p[1]);
 }
-function baseIds(day){const k=day%DPC;return cycleOrder(Math.floor(day/DPC)).slice(k*PER,k*PER+PER)}
-// Extra rounds: day index -> how many times that day's game has been dealt again.
+const EXTRAS=2, SLOTN=['Daily','Extra 1','Extra 2'];
+// Extra rounds: day index -> how many times that day's daily game has been dealt again.
 // A new round gives everyone the same fresh nine and reopens the day.
 const REDEAL={4:2};
-const EXTRAS=2, SLOTN=['Daily','Extra 1','Extra 2'];
 const dealOf=d=>REDEAL[d]||0;
 const gameNo=d=>'No. '+(d+1)+(dealOf(d)?' · Round '+(dealOf(d)+1):'');
 const gameName=(d,slot)=>slot?'No. '+(d+1)+' · Extra '+slot:gameNo(d);
+
+/* Games before day NEW_DAY were dealt from the first LEGACY_N questions by the rules
+   below. They are kept exactly as they were so finished games still line up. */
+const NEW_DAY=6, LDPC=Math.floor(LEGACY_N/PER), orders={};
+function cycleOrder(c){return orders[c]||(orders[c]=spread(OLD,rng(0xBA11+c*7919)))}
+function baseIds(day){const k=day%LDPC;return cycleOrder(Math.floor(day/LDPC)).slice(k*PER,k*PER+PER)}
 function redealIds(day,n){
-  const block=new Set();                                  // stay clear of the games either side
+  const block=new Set();
   for(let k=-6;k<=6;k++)if(day+k>=0)baseIds(day+k).forEach(id=>block.add(id));
-  const pool=shuffle(BANK.filter(q=>!block.has(q.id)).map(q=>q.id),rng(0xDEA1+day*131));
+  const pool=shuffle(OLD.filter(q=>!block.has(q.id)).map(q=>q.id),rng(0xDEA1+day*131));
   return pool.slice((n-1)*PER,n*PER);
 }
-function dailyIds(day){const n=dealOf(day);return n?redealIds(day,n):baseIds(day)}
-// Two extra shared games a day come from a second pass through the bank. It moves on
-// 27 questions each day and skips anything used by the daily games around that day.
 let extraOrd=null;
-function extraIds(day,slot){
-  if(!extraOrd)extraOrd=shuffle(BANK.map(q=>q.id),rng(0xE87A));
+function legacyExtra(day,slot){
+  if(!extraOrd)extraOrd=shuffle(OLD.map(q=>q.id),rng(0xE87A));
   const block=new Set(), N=extraOrd.length, out=[];
   for(let k=-2;k<=2;k++)if(day+k>=0)baseIds(day+k).forEach(id=>block.add(id));
   for(let n=1;n<=dealOf(day);n++)redealIds(day,n).forEach(id=>block.add(id));
   for(let i=0;i<N&&out.length<EXTRAS*PER;i++){const id=extraOrd[(day*27+i)%N];if(!block.has(id))out.push(id)}
   return out.slice((slot-1)*PER,slot*PER);
 }
-const idsFor=(day,slot)=>slot?extraIds(day,slot):dailyIds(day);
+function usedBefore(){
+  const used=new Set();
+  for(let d=0;d<NEW_DAY;d++){
+    baseIds(d).forEach(id=>used.add(id));
+    for(let n=1;n<=dealOf(d);n++)redealIds(d,n).forEach(id=>used.add(id));
+  }
+  for(let d=4;d<NEW_DAY;d++)for(let x=1;x<=EXTRAS;x++)legacyExtra(d,x).forEach(id=>used.add(id));
+  return used;
+}
+
+/* From day NEW_DAY on, each day takes the next 27 questions of one long order: nine for
+   the daily game and nine for each extra. Nothing comes round again until the whole
+   bank has been used. The first pass puts every question nobody has seen first and the
+   ones already dealt last; later passes reshuffle everything. */
+const DAYQ=PER*(1+EXTRAS), HEAD=EXTRAS*PER, newOrders={};
+function newOrder(c){
+  if(newOrders[c])return newOrders[c];
+  const r=rng(0x5EED+c*104729);
+  if(c>0){                                               // keep the tail of the last pass away from the start of this one
+    const prev=newOrder(c-1), recent=new Set(prev.slice(-Math.floor(prev.length/5)));
+    return newOrders[c]=spread(BANK.filter(q=>!recent.has(q.id)),r).concat(spread(BANK.filter(q=>recent.has(q.id)),r));
+  }
+  const used=usedBefore(), core=BANK.slice(0,CORE_N), added=BANK.slice(CORE_N);
+  return newOrders[0]=spread(core.filter(q=>!used.has(q.id)),r)
+    .concat(spread(added,rng(0xADD)),spread(core.filter(q=>used.has(q.id)),rng(0x01D)));
+}
+function placeOf(day){                                   // which pass, and where in it, a day starts
+  const b=day-NEW_DAY, N=BANK.length, first=Math.floor((N-HEAD)/DAYQ);
+  if(b<first)return {c:0,at:HEAD+b*DAYQ};
+  const per=Math.floor(N/DAYQ), b2=b-first;
+  return {c:1+Math.floor(b2/per),at:(b2%per)*DAYQ};
+}
+function idsFor(day,slot){
+  if(day<NEW_DAY){
+    // The last old-style day had its two extras re-dealt from the top of the new order.
+    if(slot&&day===NEW_DAY-1)return newOrder(0).slice((slot-1)*PER,slot*PER);
+    return slot?legacyExtra(day,slot):(dealOf(day)?redealIds(day,dealOf(day)):baseIds(day));
+  }
+  const p=placeOf(day), ord=newOrder(p.c), n=slot?0:dealOf(day);
+  if(n)return ord.slice(ord.length-n*PER,ord.length-(n-1)*PER);   // a re-dealt daily comes off the far end
+  return ord.slice(p.at+slot*PER,p.at+slot*PER+PER);
+}
+// Practice replays the questions furthest from coming up again: the ones just behind today.
+function practicePool(day){
+  const p=day<NEW_DAY?{c:0,at:0}:placeOf(day), ord=newOrder(p.c), N=ord.length, out=[];
+  for(let i=1;i<=Math.min(180,N-DAYQ);i++)out.push(ord[((p.at-i)%N+N)%N]);
+  return out;
+}
 
 /* ---------- units, scoring, formatting ---------- */
 const nf=(n,d)=>Number(n).toLocaleString('en-US',{maximumFractionDigits:d==null?0:d});
@@ -762,11 +530,7 @@ function startGame(slot){
   ask();
 }
 function startPractice(){
-  const d=today(), block=new Set();
-  for(let k=0;k<6;k++)dailyIds(d+k).forEach(id=>block.add(id));   // keep upcoming daily questions unseen
-  for(let k=0;k<2;k++)for(let s=1;s<=EXTRAS;s++)extraIds(d+k,s).forEach(id=>block.add(id));
-  const pool=shuffle(BANK.filter(q=>!block.has(q.id)).map(q=>q.id),Math.random);
-  G={mode:'practice',ids:pool.slice(0,PER),res:[],i:0};
+  G={mode:'practice',ids:shuffle(practicePool(today()),Math.random).slice(0,PER),res:[],i:0};
   ask();
 }
 function quit(){if(G)cancelAnimationFrame(G.raf);renderHome()}
@@ -1029,7 +793,16 @@ async function initCloud(){
 }
 
 /* ---------- boot ---------- */
-function start(){load();renderHome();initCloud()}
+function start(){
+  load();
+  loadBank().then(()=>{renderHome();initCloud()},()=>{
+    app.className='';
+    app.replaceChildren(h('div',{class:'col'},
+      h('header',{class:'mast'},h('h1',{class:'word',text:'Ballpark'})),
+      h('p',{class:'pitch',text:'The questions didn’t load. Check your connection and try again.'}),
+      h('button',{class:'btn primary',text:'Try again',onclick:()=>{app.replaceChildren(h('p',{class:'hint',text:'Loading today’s questions…'}));start()}})));
+  });
+}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.ready)hot.ready(start);else start();
 })();
