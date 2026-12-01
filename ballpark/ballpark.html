@@ -202,7 +202,7 @@ ol{padding:0;list-style:none}
 // the reveal. Only ever ADD records at the end of the file: the order of the first
 // LEGACY_N decides the games already played, and the order of the first CORE_N decides
 // the schedule everyone is part-way through.
-const LEGACY_N=274, CORE_N=1602;
+const LEGACY_N=274, CORE_N=1599;
 let BANK=[], BY={}, OLD=[];
 function setBank(list){BANK=list;BY=Object.fromEntries(BANK.map(q=>[q.id,q]));OLD=BANK.slice(0,LEGACY_N)}
 function loadBank(){
