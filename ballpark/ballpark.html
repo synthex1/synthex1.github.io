@@ -211,6 +211,7 @@ function loadBank(){
 }
 
 /* ---------- rules of the game ---------- */
+const BUILD=7;                                          // bump on every publish; shown on the home screen
 const PER=9, LIMIT=30000, MAXPTS=PER*1000, KEY='ballpark.v1', DZ=0.0086;
 const EPOCH=Date.UTC(2026,10,26);                       // game No. 1
 const HITS=[
@@ -293,9 +294,18 @@ function newOrder(c){
     const prev=newOrder(c-1), recent=new Set(prev.slice(-Math.floor(prev.length/5)));
     return newOrders[c]=spread(BANK.filter(q=>!recent.has(q.id)),r).concat(spread(BANK.filter(q=>recent.has(q.id)),r));
   }
+  // The first 27 places were dealt on 1 and 2 December and stay as they were. After them
+  // come the questions added since, which nobody can have met. Everything from the
+  // original 274 goes last, never-dealt ones before dealt ones: practice games drew on
+  // all of them, so any of them may be familiar.
   const used=usedBefore(), core=BANK.slice(0,CORE_N), added=BANK.slice(CORE_N);
-  return newOrders[0]=spread(core.filter(q=>!used.has(q.id)),r)
-    .concat(spread(added,rng(0xADD)),spread(core.filter(q=>used.has(q.id)),rng(0x01D)));
+  const head=spread(core.filter(q=>!used.has(q.id)),r).slice(0,HEAD+PER);
+  const taken=new Set(head), orig=new Set(OLD.map(q=>q.id));
+  return newOrders[0]=head.concat(
+    spread(core.filter(q=>!orig.has(q.id)&&!taken.has(q.id)),rng(0x2B0B)),
+    spread(added,rng(0xADD)),
+    spread(OLD.filter(q=>!used.has(q.id)&&!taken.has(q.id)),rng(0x01D)),
+    spread(OLD.filter(q=>used.has(q.id)&&!taken.has(q.id)),rng(0x01E)));
 }
 function placeOf(day){                                   // which pass, and where in it, a day starts
   const b=day-NEW_DAY, N=BANK.length, first=Math.floor((N-HEAD)/DAYQ);
@@ -387,7 +397,13 @@ function recOf(d){
   return undefined;
 }
 const keyOf=(d,slot)=>slot?d+'x'+slot:String(d);
-const getRec=(d,slot)=>slot?S.days[keyOf(d,slot)]:recOf(d);
+function getRec(d,slot){
+  const rec=slot?S.days[keyOf(d,slot)]:recOf(d);
+  // An unfinished game left over from an older copy of the page is dropped, so it
+  // restarts on the questions everyone else has.
+  if(rec&&!rec.done&&rec.ids&&rec.ids.join()!==idsFor(d,slot).join()){delete S.days[keyOf(d,slot)];save();return undefined}
+  return rec;
+}
 function prune(){
   const keep=new Set([...new Set(Object.keys(S.days).map(k=>parseInt(k,10)))].sort((a,b)=>a-b).slice(-14));
   Object.keys(S.days).forEach(k=>{if(!keep.has(parseInt(k,10)))delete S.days[k]});
@@ -466,7 +482,10 @@ function renderHome(){
     board({hits,pts:rec?(rec.res&&rec.res.length?rec.res.map(r=>r.p):rec.pts):null,total:done?rec.total:(rec&&rec.res.length?sum(rec.res):null),cur:-1,left:'Game '+gameName(d,slot),right:dateLabel()}),
     done?homeDone(d,rec,slot):homeIntro(rec,slot),
     statsRow(),
-    h('div',{class:'set'},h('span',{text:'Units'}),unitToggle()));
+    h('div',{class:'set'},h('span',{text:'Units'}),unitToggle()),
+    h('p',{class:'hint',id:'build',text:'Build '+BUILD+' · '+nf(BANK.length)+' questions'}),
+    newer?h('div',{class:'stack',id:'newer'},h('p',{class:'hint',text:'A newer version of Ballpark is out. Reload to get today’s correct questions.'}),
+      h('button',{class:'btn primary small',text:'Reload',onclick:()=>{try{location.reload()}catch(e){}}})):null);
   app.replaceChildren(h('div',{class:'home'},left,h('div',{class:'col'},standingsPanel())));
   renderStandings();
 }
@@ -672,7 +691,17 @@ document.addEventListener('keydown',e=>{
   else if(k==='-')key('neg');
   else{const m={k:1,m:2,b:3,t:4}[k.toLowerCase()];if(m)setMag(m)}
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='home')renderHome()});
+// A copy of the page left open can outlive a publish and deal the wrong questions.
+// Ask the server for the current page now and then, and offer a reload if it is newer.
+let newer=false, lastCheck=0;
+function checkBuild(){
+  const now=Date.now();if(newer||now-lastCheck<5*60*1000)return;lastCheck=now;
+  fetch('index.html',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
+    const m=/const BUILD=(\d+);/.exec(t);
+    if(m&&Number(m[1])>BUILD){newer=true;if(view==='home')renderHome()}
+  }).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;checkBuild();if(view==='home')renderHome()});
 
 /* ---------- standings (shared across everyone who opens the page) ---------- */
 let db=null,user=null,uid=null,canWrite=null,rows=null,cloud='loading',lbTab='today',lbSeq=0,writing=Promise.resolve();
@@ -795,7 +824,7 @@ async function initCloud(){
 /* ---------- boot ---------- */
 function start(){
   load();
-  loadBank().then(()=>{renderHome();initCloud()},()=>{
+  loadBank().then(()=>{renderHome();initCloud();checkBuild()},()=>{
     app.className='';
     app.replaceChildren(h('div',{class:'col'},
       h('header',{class:'mast'},h('h1',{class:'word',text:'Ballpark'})),
