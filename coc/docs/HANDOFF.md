@@ -89,6 +89,20 @@ before a session ends or is compacted (owner's standing request).
 - A stress test in the app is now 96 battles, about 17–22 s on a desktop core; slower on a phone.
 - The v1 scorer (`js/analyze.js`) still drives the generator and the Analyze tab; step 4 replaces it.
 
+## Open issue: the `edge` fudge (owner objected, 8 Dec 2026)
+- The owner's words: "This clearly seems like a bad idea if we're trying to build something that
+  can simulate attacks to find an optimal base layout?" and asked whether the data really is
+  Legend League, since 25 % is the Legend I defence buff.
+- Checked: the data is mostly Legend I but mixes in `homeVillage` and `ranked` battle types (no
+  split published); no single league setting fits all six armies without `edge`; and base
+  rankings with and without `edge` agree only loosely. Details and the table are in
+  `docs/SIMULATOR.md` under "Calibration".
+- Do not start step 4 on the fudge as it stands. Ways forward, to agree with the owner: (a) make
+  the LaLo, Bowler smash and Thrower scripts play better until `edge` can be 1; (b) in step 4
+  score every candidate with and without `edge` and keep only bases that do well both ways;
+  (c) fit to the owner's own Legend III defences on the owner's real layout, which removes the
+  league, data-mix and generated-base problems at once.
+
 ## Which league (settled 8 Dec 2026)
 - The owner is in **Legend III** and cares most about that league: "if data is lacking for it then
   perhaps we should lead with legend 1". The only real per-army results are (mostly) Legend I,

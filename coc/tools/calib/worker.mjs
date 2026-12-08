@@ -38,10 +38,10 @@ parentPort.on('message', (job) => {
   if (job.mode === 'check') {
     // the army exactly as the app's stress test plays it: its own jitter, scout and edge
     const army = ARMIES[job.army];
-    const plans = scout(base, army, { seed: job.seed });
+    const plans = scout(base, army, { seed: job.seed, edge: job.edge });
     const out = Array.from({ length: job.per }, (_, i) => {
       const p = choosePlan(plans, army.scout ?? 0.5, (i + 0.5) / job.per);
-      const x = attack(base, { army: job.army, angle: p.angle, v: p.v, seed: job.seed * 1000 + i * 7 + 1 });
+      const x = attack(base, { army: job.army, angle: p.angle, v: p.v, seed: job.seed * 1000 + i * 7 + 1, edge: job.edge });
       return { stars: x.stars, pct: x.pct, tr: x.trophies };
     });
     parentPort.postMessage({ id: job.id, out });

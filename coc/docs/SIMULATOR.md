@@ -130,6 +130,37 @@ The held-out bases (`holdout.json`, six other generated layouts) were never fitt
 Weighted by usage the six armies take 29.8 trophies per defence on the fit bases and 29.5 on the
 held-out ones.
 
+**The owner objected to `edge` (8 Dec 2026), and the objection stands.** A blanket cut in damage
+taken is not how player skill works, and it changes which base looks best: over the twelve
+calibration and held-out bases, trophies per base with the fitted `edge` and with `edge` 1
+correlate at only 0.66 (rank correlation 0.38; the spread between bases is about 4 trophies and
+the noise per base about 1). Treat `edge` as provisional, to be removed by better plans or
+replaced by a fit to the owner's own defences. Checks made when it was raised
+(`EDGE=1 node tools/calib/check.mjs 16 <league>`, fit bases, fitted `jitter` and `scout`):
+
+| Army | No modifiers, edge 1 | Legend III, edge 1 | Legend I, edge 1 | Real |
+|---|---|---|---|---|
+| Balloon Squad LaLo | 2.41★, 93 %, 49 % | 2.22★, 90 %, 31 % | 1.73★, 81 %, 6 % | 2.23★, 90 %, 37 % |
+| Super Bowler smash | 2.44★, 93 %, 48 % | 2.09★, 87 %, 19 % | 2.00★, 79 %, 4 % | 2.18★, 87 %, 26 % |
+| Dragons and Dragon Riders | 2.90★, 99 %, 91 % | 2.45★, 94 %, 51 % | 2.08★, 88 %, 22 % | 2.13★, 85 %, 25 % |
+| Super Bowlers with Sky Wagon | 2.76★, 98 %, 78 % | 2.46★, 92 %, 47 % | 2.21★, 86 %, 22 % | 2.17★, 86 %, 24 % |
+| Barch Squad spam | 1.97★, 82 %, 7 % | 1.89★, 76 %, 0 % | 1.72★, 72 %, 0 % | 1.67★, 75 %, 13 % |
+| Throwers with Troop Launcher | 2.82★, 97 %, 82 % | 2.27★, 85 %, 27 % | 2.00★, 77 %, 6 % | 2.20★, 87 %, 33 % |
+
+No single league setting fits all six: Dragons and Bowlers + Sky Wagon fit Legend I, the other
+ground armies and LaLo fit about Legend III, and with no modifiers everything is far too strong.
+So the gap is per army (how well each script plays), not a mislabelled league.
+
+**What the real figures cover.** The source (`kebas3/companion-meta`, `dist/job.mjs`) counts
+battle-log entries of type `legend`, `homeVillage` and `ranked` together and publishes no split.
+The Town Hall 19 file is almost entirely the Legend I players' logs (its LaLo count is 117,641
+against 116,286 in the Legend I file). Legend I has about 12,500 players with 8 attacks a day,
+at most 700,000 battles a week; the Legend I file holds 550,560 plus 61,500 it could not read an
+army from. So the bulk must be Legend I tournament battles, but an unknown, probably small share
+are `homeVillage` battles, whose rules (no league modifier, no Guardian) favour the attacker.
+That would make the real figures slightly flattering to attackers; it cannot be measured from
+what is published.
+
 What the calibration does and does not give:
 
 - Average strength per army is right for a typical generated base at max level in Legend I.

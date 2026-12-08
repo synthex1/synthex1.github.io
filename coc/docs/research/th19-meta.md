@@ -77,6 +77,8 @@ The modifier does **not** affect: death damage, knockback, Builder's Hut repair,
 
 Source: LL `meta-v2.json` — 550,560 battles from 11,285 Legend I players' logs; and `meta-v2-th19.json` — 465,171 attacks by TH19 players (372,748 confirmed TH19-vs-TH19). `[H]`
 
+Caveat found 8 Dec 2026: the source counts battle-log entries of type `legend`, `homeVillage` and `ranked` together (`dist/job.mjs`: `LEGEND_TYPES`, `TOWN_HALL_TYPES`) and publishes no split, so these are not purely Legend I tournament battles. Battle counts suggest the bulk are; see `docs/SIMULATOR.md`, "What the real figures cover".
+
 | Army family (main troops) | Share (Legend I) | 3★ rate | TH19 vs TH19+ 3★ | Avg destr. |
 |---|---|---|---|---|
 | **Super Bowler smash** (5 Super Bowlers, 5 Healers, Ice Golems, Apprentice Warden, Super Wall Breakers) | 24.5 % (29.0 % of TH19 attacks) | 29.7 % | 25.5 % | 87 % |
