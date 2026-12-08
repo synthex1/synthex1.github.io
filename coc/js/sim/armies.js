@@ -10,15 +10,21 @@ const real = (id) => {
   return { share: k?.share || 0, legend: { stars: v.avgStars || 0, pct: v.avgDestruction || 0, three: v.threeStarRate || 0 } };
 };
 
-// jitter, scout and edge are fitted (tools/calib/fit.mjs) so that results on the calibration bases
-// match the real Legend League figures; see "Calibration" in docs/SIMULATOR.md.
+// jitter and scout are fitted (tools/calib/fit.mjs) so that results on the calibration bases match
+// the real Legend League figures; see "Calibration" in docs/SIMULATOR.md.
 //   jitter 0-1  execution error: delays, misplaced drops, a less-than-best opener
 //   scout 0-1   how reliably the attacker picks the best of the plans rehearsed (index.js)
-//   edge        attackers take 1/edge of all damage: stands in for player skill the script lacks
+//   variants, sides, grid, rounds   planning for the base in front of it: scouting also rehearses
+//               `variants` random plan variations drawn from `grid` on each of the best `sides`,
+//               then the leaders again (`rounds`: [how many, how many more rehearsals each])
+//   edge        attackers take 1/edge of all damage. A fudge, kept at 1 for every army: it is
+//               left in only so experiments can ask what a tougher or weaker attacker would do
 export const ARMIES = {
   lalo: {
     id: 'lalo', name: 'Balloon Squad LaLo', legendId: '4000199_4000188', plan: 'lalo',
-    jitter: 0.45, scout: 0.8, edge: 1.25,
+    jitter: 0.2, scout: 1, edge: 1,
+    variants: 40, sides: 2, rounds: [[10, 1], [4, 2]],
+    grid: { op: [0, 1, 2, 3], width: [6, 9, 12, 15], shift: [-5, 0, 5], waves: [1, 2], waveGap: [4, 8], tomeCore: [0, 1], coreLead: [0, 3], cleanEarly: [0, 1], totemGuard: [0, 1], hasteFrac: [0.3, 0.5], freezeScore: [1000, 1800] },
     summary: '16 Balloon Squads, Ice Hound, 3 Inferno Dragons, Sky Wagon (Dragon, Ice Hound); 3 Earthquake, 3 Freeze, 2 Totem, Poison, Overgrowth, 4 Haste',
     heroes: {
       warden: { hero: 'Grand Warden', gear: ['Eternal Tome', 'Life Gem'], pet: 'Sneezy', air: true },
@@ -28,8 +34,10 @@ export const ARMIES = {
     },
   },
   bowlers: {
-    id: 'bowlers', name: 'Super Bowler smash', legendId: '4000080_4000135', plan: 'smash',
-    jitter: 0.45, scout: 0.8, edge: 1.2,
+    id: 'bowlers', name: 'Super Bowler smash', legendId: '4000080_4000135', plan: 'qc',
+    jitter: 0.2, scout: 1, edge: 1,
+    variants: 40, sides: 2, rounds: [[10, 1], [4, 2]],
+    grid: { qcTime: [5, 25, 40, 55], qGap: [6, 9, 12], laneOff: [-5, 0, 5], flank: [6, 10], funnel: [5, 12], coreLead: [0, 3], qHide: [0.5, 0.75], cleanAt: [25, 45] },
     summary: '5 Super Bowlers, 5 Healers, 2 Ice Golems, 3 Super Wall Breakers, Troop Launcher (Balloon, Super Valkyrie, Super Yeti); 3 Rage, 3 Invisibility, 2 Freeze, Totem, Poison',
     heroes: {
       king: { hero: 'Barbarian King', gear: ['Spiky Ball', 'Snake Bracelet'], pet: 'Frosty' },
@@ -62,7 +70,9 @@ export const ARMIES = {
   },
   barch: {
     id: 'barch', name: 'Barch Squad spam', legendId: '4000195', plan: 'spam',
-    jitter: 0.7, scout: 1, edge: 1.1,
+    jitter: 0.45, scout: 0.4, edge: 1,
+    variants: 12, sides: 2,
+    grid: { op: [0, 1, 2, 3], arc: [0.45, 0.6, 0.72, 0.9], gap: [3, 6, 10], kingNear: [5, 9], wardenNear: [3, 6] },
     summary: '23 Barch Squads (15 Barbarians and 15 Archers each), 11 Earthquakes; no siege machine or Clan Castle',
     heroes: {
       queen: { hero: 'Archer Queen', gear: ['Giant Arrow', 'Action Figure'], pet: 'Frosty' },
@@ -73,12 +83,15 @@ export const ARMIES = {
   },
   throwers: {
     id: 'throwers', name: 'Throwers with Troop Launcher', legendId: '4000132_4000135', plan: 'throwers',
-    jitter: 0.45, scout: 0.4, edge: 1.2,
+    jitter: 0.2, scout: 0.4, edge: 1,
+    variants: 40, sides: 2, rounds: [[10, 1], [4, 2]],
+    grid: { op: [0, 1, 2, 3], shift: [-5, 0, 5], lead: [3, 8, 14], flank: [4, 8], witchAt: [2, 8], totemFire: [400, 800, 1500], freezeFire: [700, 1800], invisLoss: [0.04, 0.08] },
     summary: '8 Throwers, 5 Healers, 3 Ruin Witches, Ice Golem, 2 Super Wall Breakers, 2 Balloons, 2 Super Barbarians, Headhunter, Troop Launcher (2 Ice Golems, 2 Rocket Balloons); 3 Earthquake, 4 Totem, Freeze, Invisibility, Poison',
     heroes: {
-      queen: { hero: 'Archer Queen', gear: ['Magic Mirror', 'Action Figure'], pet: 'Unicorn' },
+      // the three-Earthquake lists in the Legend data carry the Giant Arrow and Rocket Backpack snipe
+      queen: { hero: 'Archer Queen', gear: ['Giant Arrow', 'Action Figure'], pet: 'Unicorn' },
       warden: { hero: 'Grand Warden', gear: ['Life Gem', 'Rage Gem'], pet: 'Sneezy' },
-      duke: { hero: 'Dragon Duke', gear: ['Fire Heart', 'Revenge Deck'], pet: 'Phoenix' },
+      duke: { hero: 'Dragon Duke', gear: ['Rocket Backpack', 'Revenge Deck'], pet: 'Phoenix' },
       king: { hero: 'Barbarian King', gear: ['Spiky Ball', 'Snake Bracelet'], pet: 'Spirit Fox' },
     },
   },

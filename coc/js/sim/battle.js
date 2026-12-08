@@ -147,6 +147,63 @@ export class Battle {
     onUnitDeath(this, u);
   }
 
+  // Recall Spell: friendly units within r of (x, y) leave the field with the health they have,
+  // up to `cap` housing space: heroes first (25 each, their pet with them for 20), then the
+  // biggest units, then the earliest deployed. Siege machines, Totems and summoned units stay.
+  // Returns the units taken; put them back with redeploy().
+  recall(x, y, r, cap) {
+    const r2 = r * r;
+    const near = this.att.filter((u) => u.alive && !u.k.siege && !u.k.noRecall && !u.k.pet && !u.k.clone && (u.x - x) ** 2 + (u.y - y) ** 2 <= r2);
+    const size = (u) => (u.k.hero ? 25 : u.k.housing || 0);
+    near.sort((a, b) => (b.k.hero ? 1 : 0) - (a.k.hero ? 1 : 0) || size(b) - size(a) || a.born - b.born);
+    const out = [];
+    let room = cap;
+    for (const u of near) {
+      const pet = u.k.hero ? this.att.find((p) => p.alive && p.k.pet && p.owner === u) : null;
+      const need = size(u) + (pet ? 20 : 0);
+      if (need <= 0 || need > room) continue;
+      room -= need;
+      out.push(u);
+      if (pet) out.push(pet);
+    }
+    if (!out.length) return out;
+    const gone = new Set(out);
+    this.att = this.att.filter((u) => !gone.has(u));
+    for (const u of out) {
+      u.benched = true;
+      u.bx = u.x;
+      u.by = u.y;
+      u.x = u.y = -99; // out of every defence's reach
+      u.tgt = null;
+      u.tt = 0;
+      u.atk = false;
+      if (!u.k.pet) this.deployedHousing -= size(u); // pets never counted
+    }
+    this.note('spell', 'Recall', +x.toFixed(1), +y.toFixed(1), { r });
+    return out;
+  }
+
+  // Put recalled units back on the field around (x, y).
+  redeploy(units, x, y) {
+    const p = this.base.legalDrop(x, y);
+    for (const u of units) {
+      if (!u.benched || !u.alive) continue;
+      u.benched = false;
+      u.x = p.x + (this.rng.float() - 0.5) * 1.2;
+      u.y = p.y + (this.rng.float() - 0.5) * 1.2;
+      u.hx = u.x;
+      u.hy = u.y;
+      u.tgt = null;
+      u.tt = 0;
+      u.field = null;
+      u.fieldOf = null;
+      u.wallT = -1;
+      u.lookAt = 0;
+      if (!u.k.pet) this.deployedHousing += u.k.hero ? 25 : u.k.housing || 0;
+      this.att.push(u);
+    }
+  }
+
   // Revive Spell: a knocked-out hero stands up again where it fell with part of its hitpoints.
   revive(u, frac) {
     if (u.alive) return;

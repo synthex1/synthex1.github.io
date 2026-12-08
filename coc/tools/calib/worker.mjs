@@ -9,6 +9,8 @@ const { Battle } = await import('../../js/sim/battle.js');
 const { makePlan } = await import('../../js/sim/plans.js');
 const { ARMIES } = await import('../../js/sim/armies.js');
 const { trophies, attack, scout, choosePlan } = await import('../../js/sim/index.js');
+// ARMY_SET='{"bowlers":{"variants":20}}' tries other army settings without editing armies.js
+for (const [id, o] of Object.entries(JSON.parse(process.env.ARMY_SET || '{}'))) Object.assign(ARMIES[id], o);
 
 const layouts = JSON.parse(fs.readFileSync(new URL(`./${process.env.BASES || 'bases'}.json`, import.meta.url)));
 const bases = new Map();

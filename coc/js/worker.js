@@ -18,7 +18,7 @@ self.onmessage = (e) => {
   const progress = (p, score) => self.postMessage({ type: 'progress', id: m.id, p, score });
   try {
     if (m.type === 'sim' || m.type === 'stress') {
-      const result = m.type === 'sim' ? simulate(m.layout, m.o) : stress(m.layout, m.o, (p) => progress(p));
+      const result = m.type === 'sim' ? simulate(m.layout, m.o, (p) => progress(p)) : stress(m.layout, m.o, (p) => progress(p));
       self.postMessage({ type: 'done', id: m.id, result });
       return;
     }

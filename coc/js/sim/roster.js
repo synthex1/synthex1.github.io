@@ -398,7 +398,7 @@ const BASE_HEAL = { 'Grand Warden': 295, 'Archer Queen': 460, 'Barbarian King': 
 
 const giantGiant = () =>
   customKind('a-giantgiant', () => ({
-    name: 'Giant Giant', hp: 18500, dps: 700, dmg: 1400, cd: 2, range: 1, speed: 1.65, fly: false, air: false, ground: true, housing: 50, weight: 38,
+    name: 'Giant Giant', noRecall: true, hp: 18500, dps: 700, dmg: 1400, cd: 2, range: 1, speed: 1.65, fly: false, air: false, ground: true, housing: 50, weight: 38,
     prefer: ['def', 'any'], halfBoost: true, splashR: 0.6, splashBuildings: true, wallMul: 2, draw: 1.5,
     // at half health: +50 % damage and +1.5 tiles/s for 20 s
     onHurt: (bt, u) => {

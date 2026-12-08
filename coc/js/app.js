@@ -5,7 +5,7 @@ import { analyze, WEIGHTS } from './analyze.js';
 import { STYLES } from './generate.js';
 import { View, draw, thumbnail, colorOf, sideName, FAMILY_LABELS, familyColor } from './render.js';
 import { drawReplay, replayLength, replayLegend } from './simview.js';
-import { ARMY_LIST, CFG_CHOICES, DEFAULT_CFG } from './sim/index.js';
+import { ARMY_LIST, CFG_CHOICES, DEFAULT_CFG, scoutCost } from './sim/index.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -632,9 +632,10 @@ function syncSimClock() {
 async function runSim() {
   const M = S.sim;
   if (M.busy) return;
-  M.busy = true; M.playing = false; renderTab();
+  M.busy = true; M.playing = false; M.progress = 0; renderTab();
   const layout = S.board.toLayout();
-  const res = await runJob({ type: 'sim', layout, o: { army: M.army, angle: M.side === 'auto' ? undefined : +M.side, cfg: M.cfg, record: true, seed: 1 + Math.floor(Math.random() * 1e6) } });
+  // with the side on Auto the attacker plans for the base first, which is most of the wait
+  const res = await runJob({ type: 'sim', layout, o: { army: M.army, angle: M.side === 'auto' ? undefined : +M.side, cfg: M.cfg, record: true, seed: 1 + Math.floor(Math.random() * 1e6) } }, (p) => { M.progress = p; const b = $('#simbar'); if (b) b.style.width = `${Math.round(p * 100)}%`; });
   M.busy = false;
   if (!res) { toast('The simulation failed'); renderTab(); return; }
   M.result = { ...res.result, layout };
@@ -647,10 +648,26 @@ async function runStress(n) {
   if (M.busy) return;
   M.busy = true; M.progress = 0; renderTab();
   const layout = S.board.toLayout();
-  const res = await runJob({ type: 'stress', layout, o: { cfg: M.cfg, perArmy: n } }, (p) => { M.progress = p; const b = $('#simbar'); if (b) b.style.width = `${Math.round(p * 100)}%`; });
+  const t0 = performance.now();
+  // one job per army, the heaviest first, so the planning of several armies runs side by side
+  const cost = (a) => scoutCost(a) + n;
+  const order = [...ARMY_LIST].sort((x, y) => cost(y) - cost(x));
+  const total = order.reduce((t, a) => t + cost(a), 0);
+  const done = new Map();
+  const bar = () => {
+    let d = 0;
+    for (const a of order) d += (done.get(a.id) || 0) * cost(a);
+    M.progress = d / total;
+    const b = $('#simbar');
+    if (b) b.style.width = `${Math.round(M.progress * 100)}%`;
+  };
+  const parts = await Promise.all(order.map((a) => runJob({ type: 'stress', layout, o: { cfg: M.cfg, perArmy: n, armies: [a.id] } }, (p) => { done.set(a.id, p); bar(); })
+    .then((res) => { done.set(a.id, 1); bar(); return res; })));
   M.busy = false;
-  if (!res) { toast('The stress test failed'); renderTab(); return; }
-  M.stress = res.result;
+  if (parts.some((p) => !p)) { toast('The stress test failed'); renderTab(); return; }
+  const rows = ARMY_LIST.map((a) => parts[order.indexOf(a)].result.rows[0]);
+  const w = rows.reduce((t, r) => t + r.share, 0) || 1;
+  M.stress = { n: parts.reduce((t, p) => t + p.result.n, 0), ms: performance.now() - t0, overall: { trophies: rows.reduce((t, r) => t + r.trophies * r.share, 0) / w }, rows };
   renderTab();
 }
 async function replayWorst(row) {
@@ -687,7 +704,7 @@ function tabSim(el) {
         <span id="simclock" class="note" style="margin:0;min-width:104px"></span></div>
       <input id="simt" type="range" min="0" max="${len}" step="0.2" value="${M.t}" style="width:100%">
       <div class="legend">${replayLegend(R.replay).filter((k) => !k.side).map((k) => `<span><i style="background:${k.color}"></i>${esc(k.name)}</span>`).join('')}<span><i style="background:#ff5a4d"></i>Defenders</span></div>` : ''}
-    ${T ? `<div class="h">Stress test — ${T.n} attacks, ${(T.ms / 1000).toFixed(1)} s</div>
+    ${T ? `<div class="h">Stress test — ${T.n} battles, planning included, ${(T.ms / 1000).toFixed(1)} s</div>
       <div class="big"><b class="sc ${T.overall.trophies <= 22 ? 'g' : T.overall.trophies <= 28 ? 'w' : 'b'}">${T.overall.trophies.toFixed(1)}</b><span class="note" style="margin:0">trophies lost per defence, weighted by how often each army is used. Legend average is about 28.</span></div>
       <table class="pt"><tr><th>Army</th><th>Avg</th><th>3★</th><th>Trophies</th><th>Legend real</th></tr>
       ${T.rows.map((r, i) => `<tr data-worst="${i}"><td>${esc(r.name)}<small>${Math.round(r.share * 100)}% of attacks · tap for the worst hit</small></td>
@@ -697,8 +714,8 @@ function tabSim(el) {
     <div class="cfg">${CFG_CHOICES.map((c) => `<label><span>${esc(c.label)}</span>${sel(c.key, c.options, M.cfg[c.key])}</label>`).join('')}</div>
     <details><summary>How to read this</summary><ul>
       <li>Every troop, hero, defence, trap and spell is simulated individually in tenth-of-a-second steps using the game's own stat tables and your exported levels.</li>
-      <li>The six armies are the most used in Legend League and make up about ${Math.round(ARMY_LIST.reduce((t, a) => t + a.share, 0) * 100)}% of attacks there. In a stress test each army first rehearses all eight sides, as a player scouting your base would, then attacks 8 times (24 on Long), mostly from the sides that rehearsed best.</li>
-      <li>The attacker follows a scripted plan for that army. How well each army is played (scouting, timing errors, and for some armies a survivability allowance for player skill the script lacks) is fitted so that results on test bases match Legend League averages. Read differences between bases, not single results.</li>
+      <li>The six armies are the most used in Legend League and make up about ${Math.round(ARMY_LIST.reduce((t, a) => t + a.share, 0) * 100)}% of attacks there. In a stress test each army first plans for your base as a player scouting it would: it rehearses all eight sides, then for most armies dozens of variations of the plan on the two best sides (where the Queen goes in, how wide the troops are placed, when the heroes and spells follow), and the leaders several times more. Then it attacks 8 times (24 on Long) with the plans that rehearsed best.</li>
+      <li>The attacker follows a scripted plan for that army. Each army follows the order real Legend attackers use: value first, funnel second, main army third. Two numbers per army, how reliably it picks its best plan and how precisely it carries it out, are fitted so that results on test bases match Legend League averages. Nothing else is adjusted: troops and defences use the game's numbers. Read differences between bases, not single results.</li>
       <li>Still approximate: defending troops walk in straight lines, and several newer abilities use the wiki's description where the game data is silent. See the README for the list.</li>
     </ul></details>`;
   syncSimClock();

@@ -90,6 +90,7 @@ class Script {
   }
   // point on the attacked side, `s` tiles along it from the middle and `back` tiles further out
   side(bt, s, back = 0) {
+    s += this.shiftS || 0;
     const p = edge(bt, C + this.tx * s, C + this.ty * s, this.nx, this.ny);
     return back ? bt.base.legalDrop(p.x + this.nx * back, p.y + this.ny * back) : p;
   }
@@ -190,7 +191,8 @@ class Script {
   // Rocket Backpack placed where together they destroy the most valuable defences.
   opener(bt, A, air) {
     const opts = openerOptions(bt, air);
-    const op = opts[Math.min(opts.length - 1, Math.floor(this.rng.float() * (1 + this.j * 8)))];
+    // which of the ranked openings: a chosen one (`op`), else the best, less reliably with jitter
+    const op = opts[Math.min(opts.length - 1, (this.v.op || 0) + Math.floor(this.rng.float() * (1 + this.j * 8)))];
     if (!op) return null;
     if (op.e) for (let i = 0; i < 3; i++) this.at(0.2 * i, (b) => castSpell(b, SPELLS.quake, op.e.x + this.wobble(0.8), op.e.y + this.wobble(0.8)));
     this.at(1.0, (b) => {
@@ -221,6 +223,35 @@ class Script {
       if (b) bt.deploy(k, b.cx, b.cy, 1);
     });
   }
+}
+
+// The core of a base for a ground army: the threat-weighted centre of its defences and the
+// radius that holds about half of that threat.
+function coreOf(bt, air) {
+  let x = 0;
+  let y = 0;
+  let w = 0;
+  const thr = (b) => (air ? b.thrA : b.thrG);
+  const defs = bt.B.filter((b) => b.alive && thr(b) > 0);
+  for (const b of defs) {
+    x += b.cx * thr(b);
+    y += b.cy * thr(b);
+    w += thr(b);
+  }
+  if (!w) return { x: C, y: C, r: 8 };
+  x /= w;
+  y /= w;
+  const byDist = defs.map((b) => ({ d: Math.hypot(b.cx - x, b.cy - y), t: thr(b) })).sort((a, b) => a.d - b.d);
+  let acc = 0;
+  let r = 8;
+  for (const e of byDist) {
+    acc += e.t;
+    if (acc >= w * 0.5) {
+      r = e.d;
+      break;
+    }
+  }
+  return { x, y, r: Math.max(6, Math.min(11, r)) };
 }
 
 // ---------------------------------------------------------------- shared opener search
@@ -345,6 +376,7 @@ class AirRaid extends Script {
     this.left = this.spells();
     this.pack = [];
     this.opener(bt, A, true);
+    this.core = coreOf(bt, true);
     this.t0 = 4.5;
     this.army(bt, A, this.t0);
     this.nextLook = 0;
@@ -435,8 +467,27 @@ class AirRaid extends Script {
     this.poisonDefenders(bt, pack);
     this.reviveFallen(bt);
 
+    // the Warden's ability: as the pack enters the core, or sooner if it is being shredded
     const w = this.warden;
-    if (w && w.alive && !w.used && (loss > this.v.wardenLoss || w.hp < w.max * 0.5)) useAbility(bt, w);
+    const inCore = Math.hypot(pack.x - this.core.x, pack.y - this.core.y) <= this.core.r + this.v.coreLead;
+    this.top = Math.max(this.top || 0, pack.hp);
+    if (w && w.alive && !w.used && ((this.v.tomeCore ? inCore || pack.hp < this.top * 0.55 : loss > this.v.wardenLoss) || w.hp < w.max * 0.5)) {
+      useAbility(bt, w);
+      // cleanup troops go in straight after it, not at the end
+      if (this.v.cleanEarly && this.cleaners) {
+        const ks = this.cleaners;
+        this.cleaners = null;
+        this.at(t + 4, (b) => this.cleanup(b, ks));
+      }
+    }
+    // a Totem beside the Guardian: while it stands she shoots nothing else
+    if (this.v.totemGuard && this.left.totem && !this.guarded) {
+      const g = bt.dfn.find((d) => d.alive && d.k.guardian && d.tgt && d.tgt.side === 0 && Math.hypot(d.x - pack.x, d.y - pack.y) <= 13);
+      if (g) {
+        this.guarded = true;
+        this.cast(bt, 'totem', g.x + (pack.x - g.x) * 0.1, g.y + (pack.y - g.y) * 0.1);
+      }
+    }
     const p = this.prince;
     if (p && p.alive && !p.used && ((p.tt === 1 && p.tgt && p.tgt.isDef) || p.hp < p.max * 0.5 || t > this.t0 + this.v.princeAt)) useAbility(bt, p);
     const q = this.queen;
@@ -453,9 +504,11 @@ class LaLo extends AirRaid {
   army(bt, A, t0) {
     this.at(t0, (b) => this.drop(b, troop('Ice Hound'), this.side(b, 0)));
     const width = this.v.width + this.wobble(3);
+    // Balloon Squads in a line behind the Hound; with `waves` 2 every other squad follows later
     for (let i = 0; i < 16; i++) {
-      const s = ((i + 0.5) / 16 - 0.5) * 2 * width;
-      this.at(t0 + 1.2 + Math.abs(s) * 0.06, (b) => this.pack.push(...this.drop(b, troop('Balloon'), this.side(b, s), 4)));
+      const s = ((i + 0.5) / 16 - 0.5) * 2 * width + (this.v.shift || 0);
+      const late = this.v.waves === 2 && i % 2 === 1 ? this.v.waveGap : 0;
+      this.at(t0 + 1.2 + late + Math.abs(s) * 0.06, (b) => this.pack.push(...this.drop(b, troop('Balloon'), this.side(b, s), 4)));
     }
     this.at(t0 + 1.4, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, -width - 2)));
     this.at(t0 + 1.5, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, width + 2)));
@@ -467,7 +520,8 @@ class LaLo extends AirRaid {
     this.at(t0 + 3.4, (b) => {
       [this.prince] = this.drop(b, this.hero(A.heroes.prince), this.side(b, -1, 1));
     });
-    this.at(95, (b) => this.cleanup(b, [...Array(4).fill(troop('Minion')), ...Array(3).fill(troop('Archer'))]));
+    this.cleaners = [...Array(4).fill(troop('Minion')), ...Array(3).fill(troop('Archer'))];
+    this.at(95, (b) => this.cleaners && this.cleanup(b, this.cleaners));
   }
 }
 
@@ -509,6 +563,7 @@ class Smash extends Script {
     const A = this.o.army;
     this.left = this.spells();
     const flank = this.v.flank + this.wobble(2);
+    this.shiftS = this.v.shift || 0;
     this.pack = [];
     this.flanks(bt, A, flank);
     const t0 = (this.t0 = Math.max(1.5, this.v.lead + this.wobble(3)));
@@ -640,6 +695,262 @@ class Smash extends Script {
   }
 }
 
+// Queen Charge Super Bowlers (docs/research/attack-playbooks.md, section 1). Three stages:
+// the Queen with five Healers clears a section of the attacked side, kept alive with
+// Invisibility; she is recalled; then the King funnels the other flank and the Bowlers go in
+// beside the section she opened, with the Queen and Healers redeployed behind them. Rage and the
+// Warden's ability are held for the core.
+const QUEEN_WORTH = { th: 5, mono: 4, revenge: 3, cc: 2.5, st: 1.5, inferno: 2 };
+
+class QueenCharge extends Smash {
+  spells() {
+    return { rage: 3, invis: 3, freeze: 2, totem: 1, poison: 1 };
+  }
+
+  init(bt) {
+    this.setup(bt);
+    const A = (this.A = this.o.army);
+    const v = this.v;
+    this.left = this.spells();
+    this.pack = [];
+    this.bench = [];
+    this.phase = 'charge';
+    this.nextLook = 0;
+    // where the Queen goes in: the stretch of this side with the most worth taking within her walk
+    // the Bowlers' lane points at the Town Hall; the Queen opens the section beside it that is
+    // worth most, and the King later takes the other flank
+    const th = bt.B.find((b) => b.t === 'th');
+    const L = (this.lane = th ? Math.max(-7, Math.min(7, (th.cx - C) * this.tx + (th.cy - C) * this.ty)) + (v.laneOff || 0) : 0);
+    const qs = (this.qs = this.queenEntry(bt, L));
+    const sg = (this.sg = Math.sign(qs - L) || 1);
+    this.core = coreOf(bt);
+    const far = sg * 4.5;
+    this.at(0.2, (b) => this.drop(b, troop('Baby Dragon'), this.side(b, qs + far))); // turns her inward
+    this.at(0.5, (b) => this.drop(b, troop('Balloon'), this.side(b, qs))); // takes the air mines meant for the Healers
+    this.at(0.8, (b) => this.drop(b, troop('Ice Golem'), this.side(b, qs)));
+    this.at(1.2, (b) => {
+      [this.queen] = this.drop(b, this.hero(A.heroes.queen), this.side(b, qs, 0.5));
+      this.qT = b.t;
+    });
+    this.at(1.7, (b) => {
+      this.healers = this.drop(b, troop('Healer'), this.side(b, qs, 2.5), 5);
+    });
+    this.at(3.2, (b) => this.drop(b, troop('Super Wall Breaker'), this.side(b, qs)));
+    this.t0 = Infinity; // set when the charge ends
+  }
+
+  queenEntry(bt, lane) {
+    const opts = [];
+    const g = this.v.qGap;
+    for (const s of [lane - g - 3, lane - g, lane + g, lane + g + 3]) {
+      const p = this.side(bt, s);
+      const x = p.x - this.nx * 7;
+      const y = p.y - this.ny * 7;
+      let score = 0;
+      for (const b of bt.B) {
+        if (!b.alive || Math.hypot(b.cx - x, b.cy - y) > 8.5) continue;
+        score += 0.2 + b.thrG / 500 + (QUEEN_WORTH[b.t] || 0);
+      }
+      // Healers trail her by four tiles: every Air Defence that reaches them there costs Healers
+      const hx = p.x - this.nx * 2;
+      const hy = p.y - this.ny * 2;
+      for (const b of bt.B) if (b.alive && (b.t === 'ad' || b.t === 'fc') && Math.hypot(b.cx - hx, b.cy - hy) <= 11) score -= this.v.qAir;
+      opts.push({ s, score });
+    }
+    opts.sort((a, b) => b.score - a.score);
+    return opts[this.rng.float() < this.j * 0.5 ? 1 : 0].s;
+  }
+
+  tick(bt) {
+    this.run(bt);
+    if (bt.t < this.nextLook) return;
+    this.nextLook = bt.t + 0.5;
+    if (this.phase === 'charge') this.charge(bt);
+    else this.push(bt);
+    const k = this.king;
+    if (k && k.alive && !k.used) {
+      let near = 0;
+      for (const b of bt.B) if (b.alive && b.isDef && !b.hidden && rectDist(k.x, k.y, b) <= 7) near++;
+      if (k.hp < k.max * 0.45 || near >= 4) useAbility(bt, k);
+    }
+  }
+
+  // ---- stage 1: the Queen's walk
+  charge(bt) {
+    const q = this.queen;
+    const t = bt.t;
+    const v = this.v;
+    if (!q) return;
+    if (!q.alive) return this.endCharge(bt, false);
+    const h = (this.qh ||= []);
+    h.push(q.hp);
+    if (h.length > 3) h.shift();
+    const drop = h.length === 3 ? (h[0] - h[2]) / q.max : 0; // share of her health lost in the last second
+    const fire = this.pressure(bt, q, false);
+    let hunted = false; // the Guardian or a defending hero has her
+    let heroNear = null;
+    for (const d of bt.dfn) {
+      if (!d.alive) continue;
+      if ((d.k.guardian || d.k.hero) && d.tgt === q) hunted = true;
+      if (d.k.hero && Math.hypot(d.x - q.x, d.y - q.y) <= 7) heroNear = d;
+    }
+    const hidden = t < q.invisUntil;
+    if (!q.used && (q.hp < q.max * 0.8 || fire > v.qFigure)) useAbility(bt, q); // Action Figure: a Giant to stand in front
+    this.poisonDefenders(bt, q);
+    if (heroNear && !this.hunter) {
+      this.hunter = true;
+      this.drop(bt, troop('Headhunter'), bt.base.legalDrop(q.x + this.nx * 2, q.y + this.ny * 2));
+    }
+    const healers = this.healers ? this.healers.filter((u) => u.alive).length : 5;
+    if (!hidden && this.left.invis && t >= (this.calm || 0) && (drop > v.qDrop || (q.hp < q.max * v.qHide && (hunted || fire > 400)))) {
+      // over the Queen and the Healers behind her: hiding her alone turns every gun on them
+      const hc = centroid(this.healers || []);
+      const far = hc ? Math.hypot(hc.x - q.x, hc.y - q.y) : 99;
+      const f = far <= 7 ? 0.5 : 0;
+      this.cast(bt, 'invis', q.x + (hc ? (hc.x - q.x) * f : 0), q.y + (hc ? (hc.y - q.y) * f : 0));
+      this.calm = t + 3.5;
+    } else if (!this.qRage && this.left.rage > 2 && q.hp < q.max * 0.45 && healers >= 3) {
+      this.qRage = true;
+      this.cast(bt, 'rage', q.x, q.y);
+    }
+    const spent = !this.left.invis && !hidden;
+    if (t - this.qT >= v.qcTime || (spent && q.hp < q.max * 0.35) || (healers < 2 && q.hp < q.max * 0.6)) this.endCharge(bt, true);
+    // the King starts his flank shortly before she comes out
+    if (!this.kingAt && t - this.qT >= v.qcTime - v.funnel) this.sendKing(bt);
+  }
+
+  sendKing(bt) {
+    this.kingAt = bt.t;
+    const s = this.lane - this.sg * this.v.flank;
+    [this.king] = this.drop(bt, this.hero(this.A.heroes.king), this.side(bt, s));
+    this.drop(bt, troop('Archer'), this.side(bt, s - this.sg * 2, 1), 3);
+  }
+
+  endCharge(bt, alive) {
+    this.phase = 'push';
+    this.qStat = { t: bt.t - this.qT, pct: bt.pct, hp: alive ? this.queen.hp / this.queen.max : 0, healers: this.healers ? this.healers.filter((u) => u.alive).length : 0 };
+    if (alive) this.bench = bt.recall(this.queen.x, this.queen.y, 5, 113); // a Clan Castle Recall
+    if (!this.kingAt) this.sendKing(bt);
+    const t0 = (this.t0 = Math.max(bt.t + 0.8, this.kingAt + this.v.funnel) - bt.t);
+    const T = bt.t + t0;
+    this.t0 = T;
+    const L = this.lane;
+    const A = this.A;
+    const at = (dt, fn) => this.at(T + dt, fn);
+    at(0, (b) => this.drop(b, troop('Super Wall Breaker'), this.side(b, L), 2));
+    at(0.3, (b) => {
+      this.drop(b, troop('Ice Golem'), this.side(b, L));
+      this.drop(b, troop('Balloon'), this.side(b, L), 2);
+    });
+    for (let i = 0; i < 5; i++) at(0.9 + i * 0.15, (b) => this.pack.push(...this.drop(b, troop('Super Bowler'), this.side(b, L + (i - 2) * this.v.spread, 0.5))));
+    at(1.3, (b) => this.drop(b, troop('Valkyrie'), this.side(b, L - 1), 2));
+    at(1.6, (b) => {
+      [this.warden] = this.drop(b, this.hero(A.heroes.warden), this.side(b, L, 1.5));
+      [this.duke] = this.drop(b, this.hero(A.heroes.duke), this.side(b, L - 1.5, 0.5));
+      this.drop(b, troop('Apprentice Warden'), this.side(b, L + 0.5, 1.5));
+      if (!this.hunter) this.drop(b, troop('Headhunter'), this.side(b, L + 1, 1));
+    });
+    at(1.9, (b) => {
+      const p = this.side(b, L + 1, 2);
+      b.redeploy(this.bench, p.x, p.y);
+    });
+    at(2.2, (b) => this.drop(b, siege('Troop Launcher'), this.side(b, L, 3), 1, { cc: [troop('Balloon'), troop('Super Valkyrie'), troop('Super Yeti')] }));
+    at(this.v.cleanAt, (b) => this.cleanup(b, [troop('Wizard'), troop('Wizard')]));
+  }
+
+  // ---- stage 2: the Bowlers
+  push(bt) {
+    const t = bt.t;
+    const v = this.v;
+    const pack = centroid(this.pack);
+    const loss = this.bleeding(bt, pack);
+    if (!pack || t < this.t0 + 2.5) return;
+    let ax = 0;
+    let ay = 0;
+    let m = 0;
+    let raged = 0;
+    for (const u of this.pack) {
+      if (!u.alive) continue;
+      if (t < u.rageUntil) raged++;
+      if (u.tt === 1 && u.tgt) {
+        ax += u.tgt.cx;
+        ay += u.tgt.cy;
+        m++;
+      }
+    }
+    const fx = m ? ax / m : C;
+    const fy = m ? ay / m : C;
+    const fd = Math.hypot(fx - pack.x, fy - pack.y) || 1;
+    const ahead = (d) => ({ x: pack.x + ((fx - pack.x) / fd) * Math.min(d, fd), y: pack.y + ((fy - pack.y) / fd) * Math.min(d, fd) });
+    const fire = this.pressure(bt, ahead(3), false);
+    const top = this.packMax(pack);
+
+    // core entry: Rage and the Warden's ability together, the next Rage straight after
+    const w = this.warden;
+    const core = this.core;
+    const inCore = Math.hypot(pack.x - core.x, pack.y - core.y) <= core.r + v.coreLead;
+    if (!this.entered && (inCore || pack.hp < top * v.coreHp)) {
+      this.entered = t;
+      const p = ahead(2.5);
+      this.cast(bt, 'rage', p.x, p.y);
+      this.rageAt = t + 5;
+      if (w && w.alive && !w.used) useAbility(bt, w);
+    }
+    if (this.entered && this.left.rage && t >= this.rageAt && raged < pack.n * 0.5 && (fire > v.coreFire * 0.4 || loss > 0.03)) {
+      const p = ahead(2.5);
+      this.cast(bt, 'rage', p.x, p.y);
+      this.rageAt = t + 5;
+    }
+    if (w && w.alive && !w.used && (w.hp < w.max * 0.4 || pack.hp < top * 0.6)) useAbility(bt, w); // forced early
+
+    // Freeze: the defences that hurt Bowlers most, as the pack comes into their range;
+    // the last one is kept for the back end
+    if (this.left.freeze && t >= (this.freezeAt || 0)) {
+      const late = t > this.t0 + v.backEnd;
+      let best = null;
+      let bs = 0;
+      for (const b of bt.B) {
+        if (!b.alive || b.hidden || !b.w || t < b.offUntil) continue;
+        const key = b.t === 'mono' ? 3 : b.t === 'inferno' && b.w.kind === 'beam' ? 2.5 : b.t === 'revenge' ? 2.5 : b.t === 'rico' ? 1.5 : 0;
+        if (!key) continue;
+        const rng = b.w.rMax || (b.w.stages ? b.w.stages[0].rMax : 0);
+        if (Math.hypot(b.cx - pack.x, b.cy - pack.y) > rng + 0.5) continue;
+        if (key > bs) {
+          bs = key;
+          best = b;
+        }
+      }
+      if (best && (this.left.freeze > 1 || late || loss > 0.06)) {
+        this.cast(bt, 'freeze', best.cx, best.cy);
+        this.freezeAt = t + 4;
+      }
+    }
+
+    // Totem: at the peak, on the far side of what is shooting the pack
+    if (this.left.totem && this.entered && t > this.entered + v.totemAfter) {
+      const hot = this.hotspot(bt, pack, 3.5, false, 11);
+      if (hot && (loss > 0.03 || fire > v.coreFire)) {
+        const d = Math.hypot(hot.x - pack.x, hot.y - pack.y) || 1;
+        this.cast(bt, 'totem', hot.x + ((hot.x - pack.x) / d) * 2, hot.y + ((hot.y - pack.y) / d) * 2);
+      }
+    }
+
+    const d = this.duke;
+    if (d && d.alive && !d.used) {
+      let near = 0;
+      for (const b of bt.B) if (b.alive && b.isDef && !b.hidden && rectDist(d.x, d.y, b) <= 8) near++;
+      if ((this.entered && near >= 3) || d.hp < d.max * 0.4) useAbility(bt, d);
+    }
+    const q = this.queen;
+    if (q && q.alive && !q.benched && !q.used && q.hp < q.max * 0.6) useAbility(bt, q);
+    // spare Invisibility: on the pack once the Warden's ability has run out
+    if (this.left.invis && this.entered && t > this.entered + 9 && loss > v.invisLoss) {
+      this.cast(bt, 'invis', pack.x, pack.y);
+    }
+    this.poisonDefenders(bt, pack);
+  }
+}
+
 // Super Bowlers with a Sky Wagon: more Bowlers, a Ruin Witch behind them, Revive for a hero.
 class BowlWagon extends Smash {
   spells() {
@@ -682,11 +993,9 @@ class Throwers extends Smash {
   }
 
   core(bt, A, t0) {
-    // three Earthquakes on the defences just inside the wall the army walks at
-    const ex = this.E.x - this.nx * 9;
-    const ey = this.E.y - this.ny * 9;
-    const [spot] = quakeSpots(bt, 1, 0.03, 0, [], (x, y) => Math.hypot(x - ex, y - ey) <= 7);
-    if (spot) for (let i = 0; i < 3; i++) this.at(t0 - 0.6 + 0.2 * i, (b) => castSpell(b, SPELLS.quake, spot.x + this.wobble(0.8), spot.y + this.wobble(0.8)));
+    // the snipe: three Earthquakes, the Queen's Giant Arrow and the Duke's Rocket Backpack on the
+    // most valuable ground defences; both heroes then fight on where that leaves them
+    this.opener(bt, A, false);
     this.at(t0, (b) => this.drop(b, troop('Super Wall Breaker'), this.side(b, 0), 2));
     this.at(t0 + 0.3, (b) => {
       this.drop(b, troop('Ice Golem'), this.side(b, 0));
@@ -696,9 +1005,15 @@ class Throwers extends Smash {
     this.at(t0 + 1.2, (b) => this.drop(b, siege('Troop Launcher'), this.side(b, 0, 3), 1, { cc: [troop('Ice Golem'), troop('Ice Golem'), troop('Rocket Balloon'), troop('Rocket Balloon')] }));
     this.at(t0 + 1.6, (b) => {
       this.drop(b, troop('Headhunter'), this.side(b, 1, 1));
+    });
+    // Ruin Witches only once there is rubble to raise Knights from
+    this.at(t0 + this.v.witchAt, (b) => {
       for (let i = -1; i <= 1; i++) this.drop(b, troop('Ruin Witch'), this.side(b, i * 2, 1.5));
     });
-    this.heroes(bt, A, t0 + 2);
+    this.at(t0 + 1.4, (b) => this.drop(b, troop('Healer'), this.side(b, 0, 2), 5));
+    this.at(t0 + 2, (b) => {
+      [this.warden] = this.drop(b, this.hero(A.heroes.warden), this.side(b, 0, 1.5));
+    });
   }
 }
 
@@ -768,14 +1083,19 @@ class Spam extends Script {
 }
 
 // Plan shapes: the numbers that say how a plan is played. SHAPE is the class's starting point,
-// an army's own tuned values (`shape` in armies.js) override it, and a scouting attacker also
-// weighs the alternatives in `shapes` there.
-const AIR = { freezeScore: 1500, totemScore: 900, rageScore: 2200, wardenLoss: 0.07, princeAt: 12, hasteFrac: 0.4 };
-LaLo.SHAPE = { ...AIR, width: 11, totemGap: 14 };
+// an army's own tuned values (`shape` in armies.js) override it, and a scouting attacker tries
+// random combinations of the alternatives in the army's `grid` on the base in front of it
+// (scout() in index.js). Kept below the classes: a class's SHAPE must exist before its parent's
+// is spread into a child's.
+const AIR = { op: 0, tomeCore: 0, coreLead: 2, cleanEarly: 0, totemGuard: 0, waves: 1, waveGap: 6, shift: 0, freezeScore: 1500, totemScore: 900, rageScore: 2200, wardenLoss: 0.07, princeAt: 12, hasteFrac: 0.4 };
+LaLo.SHAPE = { ...AIR, width: 12, totemGap: 14, waves: 2, waveGap: 4, tomeCore: 1, cleanEarly: 1, hasteFrac: 0.3, freezeScore: 1000 };
 Dragons.SHAPE = { ...AIR, width: 9, totemGap: 9 };
-Smash.SHAPE = { spread: 1.4, flank: 4, lead: 3, queenAt: 6, kingAt: 10, kingNear: 99, rageFire: 1, totemFire: 800, freezeFire: 700, tomeFire: 1, tomeHp: 0, invisLoss: 0.07, invisFire: 0, invisBack: 0, dukeNear: 5 };
+Smash.SHAPE = { shift: 0, spread: 1.4, flank: 4, lead: 3, queenAt: 6, kingAt: 10, kingNear: 99, rageFire: 1, totemFire: 800, freezeFire: 700, tomeFire: 1, tomeHp: 0, invisLoss: 0.07, invisFire: 0, invisBack: 0, dukeNear: 5 };
 Spam.SHAPE = { arc: 0.72, gap: 6, kingNear: 7, wardenNear: 5 };
 
-export const PLANS = { lalo: LaLo, smash: Smash, dragons: Dragons, bowlwagon: BowlWagon, throwers: Throwers, spam: Spam };
+Throwers.SHAPE = { ...Smash.SHAPE, lead: 6, witchAt: 5 };
+QueenCharge.SHAPE = { ...Smash.SHAPE, qGap: 8, qAir: 2.5, coreLead: 2, flank: 8, funnel: 10, qcTime: 50, qDrop: 0.1, qHide: 0.65, qFigure: 700, spread: 1.2, coreFire: 2300, coreHp: 0.65, backEnd: 25, totemAfter: 6, invisLoss: 0.05, cleanAt: 40 };
+
+export const PLANS = { lalo: LaLo, smash: Smash, qc: QueenCharge, dragons: Dragons, bowlwagon: BowlWagon, throwers: Throwers, spam: Spam };
 export const makePlan = (army, o) => new PLANS[army.plan]({ ...o, army, v: { ...army.shape, ...(o.v || {}) } });
 export const shapeOf = (army) => ({ ...PLANS[army.plan].SHAPE, ...army.shape });

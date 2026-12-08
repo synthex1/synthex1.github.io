@@ -61,7 +61,7 @@ function strike(bt, u, tg, tt, dmg) {
     if (k.onHit) k.onHit(bt, u, tg, tt, dmg);
   } else if (tt === 2) {
     if (k.splashR) bt.splash(tg.x, tg.y, k.splashR, dmg, tg.side, k.layer ? tg.fly : k.air, k.layer ? !tg.fly : k.ground, u);
-    else bt.hurt(tg, dmg * (tg.k.hero && k.heroMul ? k.heroMul : 1), u);
+    else bt.hurt(tg, dmg * (tg.k.hero && k.heroMul ? k.heroMul : 1) + (k.pctHit ? tg.max * k.pctHit(u) : 0), u); // Monolith Arrow: a share of any target's hitpoints
     if (k.onHit) k.onHit(bt, u, tg, tt, dmg);
   } else {
     if (k.splashR) bt.blastWalls((tg % MAP) + 0.5, Math.floor(tg / MAP) + 0.5, k.splashR, dmg * (k.wallMul || 1));
@@ -231,7 +231,7 @@ function healer(bt, u) {
   if (t < u.stunUntil) return;
   if (t < u.pushUntil) pushed(bt, u);
   let tg = u.tgt;
-  if (!tg || !tg.alive || t < tg.awayUntil) {
+  if (!tg || !tg.alive || t < tg.awayUntil || tg.benched) {
     if (t < u.lookAt) return;
     u.lookAt = t + 0.5;
     let best = null;

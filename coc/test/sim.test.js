@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { construct } from '../js/generate.js';
-import { buildBase, attack, simulate, stress, scout, choosePlan, trophies, ARMY_LIST, DEFAULT_CFG } from '../js/sim/index.js';
+import { buildBase, attack, simulate, stress, scout, scoutCost, choosePlan, trophies, ARMY_LIST, DEFAULT_CFG } from '../js/sim/index.js';
 import { Battle } from '../js/sim/battle.js';
 import { castSpell } from '../js/sim/spells.js';
 import { troop, heroKind, useAbility, barchSquad, SPELLS } from '../js/sim/roster.js';
@@ -284,10 +284,14 @@ test('the league setting scales both sides: defences up, attacking heroes down',
   assert.ok(b > a);
 });
 
-test('stress test reports every army with sane numbers', () => {
-  const r = stress(construct(4, 'offset'), { perArmy: 4 });
-  assert.equal(r.rows.length, ARMY_LIST.length);
-  assert.ok(r.n >= (8 + 4) * ARMY_LIST.length); // eight rehearsals and four attacks each, at least
+test('stress test reports each army asked for with sane numbers', () => {
+  // two armies keep this quick: one that only rehearses the sides, one that also tries plan variations
+  const ids = ['dragons', 'barch'];
+  const r = stress(construct(4, 'offset'), { perArmy: 4, armies: ids });
+  assert.equal(r.rows.length, ids.length);
+  assert.equal(r.n, ids.reduce((t, id) => t + scoutCost(ARMIES[id]) + 4, 0));
+  assert.equal(scoutCost(ARMIES.dragons), 8);
+  assert.ok(ARMY_LIST.length === Object.keys(ARMIES).length);
   for (const row of r.rows) {
     assert.ok(row.stars >= 0 && row.stars <= 3 && row.pct > 0 && row.pct <= 100);
     assert.ok(row.legend.stars > 1.5 && row.share > 0.04);
@@ -295,8 +299,9 @@ test('stress test reports every army with sane numbers', () => {
   }
   assert.ok(r.overall.trophies > 0 && r.overall.trophies <= 40);
   assert.ok(DEFAULT_CFG.league === 'legend1');
-  const one = simulate(construct(4, 'offset'), { army: 'lalo', seed: 9 });
-  assert.ok(one.trophies >= 0);
+  let steps = 0;
+  const one = simulate(construct(4, 'offset'), { army: 'dragons', seed: 9 }, () => steps++);
+  assert.ok(one.trophies >= 0 && steps === 4); // progress on every second rehearsal
 });
 
 test('scouting ranks plans and skill decides which is taken', () => {
@@ -322,5 +327,66 @@ test('the calibration edge scales damage taken by attackers only', () => {
   };
   assert.equal(hurt(1), 100);
   assert.ok(Math.abs(hurt(1.25) - 80) < 1e-6);
-  for (const a of Object.values(ARMIES)) assert.ok(a.jitter >= 0 && a.jitter <= 1 && a.scout >= 0 && a.scout <= 1 && a.edge >= 1 && a.edge <= 1.5);
+  // the edge is kept for experiments only: no shipped army may lean on it
+  for (const a of Object.values(ARMIES)) assert.ok(a.jitter >= 0 && a.jitter <= 1 && a.scout >= 0 && a.scout <= 1 && a.edge === 1);
+});
+
+test('Recall lifts the hero and the biggest troops off the field; redeploy puts them back', () => {
+  const layout = { items: [{ t: 'th', x: 34, y: 34 }], walls: [] };
+  let taken;
+  const { bt } = play(layout, [
+    [0, (b) => {
+      b.deploy(heroKind(ARMIES.bowlers.heroes.queen), 5, 5, 1);
+      b.deploy(troop('Healer'), 4, 4, 2);
+      b.deploy(troop('Archer'), 6, 6, 3);
+      b.deploy(troop('Balloon'), 20, 5, 1);
+    }],
+    [1, (b) => {
+      const before = b.deployedHousing;
+      taken = b.recall(5, 5, 5, 60); // room for the Queen with her pet (45) and one Healer (14), then one Archer
+      assert.ok(taken.some((u) => u.k.hero) && taken.some((u) => u.k.pet));
+      assert.equal(taken.filter((u) => u.k.name === 'Healer').length, 1);
+      assert.equal(taken.filter((u) => u.k.name === 'Archer').length, 1);
+      assert.ok(taken.every((u) => u.benched && !b.att.includes(u)));
+      assert.ok(b.att.some((u) => u.k.name === 'Balloon')); // out of the spell's radius
+      assert.equal(before - b.deployedHousing, 25 + 14 + 1);
+    }],
+    [3, (b) => {
+      b.redeploy(taken, 30, 8);
+      assert.ok(taken.every((u) => !u.benched && b.att.includes(u) && Math.hypot(u.x - 30, u.y - 8) < 4));
+    }],
+  ], { time: 4 });
+  assert.ok(bt.att.filter((u) => u.alive).length >= taken.length);
+});
+
+test('Monolith Arrow takes a share of a defending unit\'s hitpoints with every shot', () => {
+  const layout = { items: [{ t: 'th', x: 34, y: 34 }], walls: [] };
+  const lost = (gear) => {
+    let foe;
+    play(layout, [[0, (b) => {
+      b.deploy(heroKind({ hero: 'Archer Queen', gear }), 5, 5, 1);
+      foe = b.spawn(troop('Golem'), 7, 5, 1);
+    }]], { time: 3 });
+    return foe.max - foe.hp;
+  };
+  const plain = lost(['Giant Arrow', 'Action Figure']);
+  const mono = lost(['Monolith Arrow', 'Action Figure']);
+  assert.ok(plain > 0);
+  assert.ok(mono > plain * 1.5, `${mono} against ${plain}`);
+});
+
+test('scouting an army with a grid also rehearses plan variations and ranks them with the sides', () => {
+  const base = buildBase(construct(4, 'offset'), {});
+  const army = { ...ARMIES.bowlers, variants: 3, rounds: [[3, 1], [2, 2]] }; // the shipped search is far longer
+  let steps = 0;
+  const plans = scout(base, army, { seed: 2 }, () => steps++);
+  assert.equal(steps, scoutCost(army));
+  assert.equal(plans.length, 8 + army.sides * army.variants);
+  assert.equal(plans.filter((p) => p.v).length, army.sides * army.variants);
+  for (const p of plans) if (p.v) for (const [k, val] of Object.entries(p.v)) assert.ok(army.grid[k].includes(val));
+  assert.equal(scoutCost(army), 8 + 6 + 3 + 4);
+  assert.deepEqual(plans.slice(0, 3).map((p) => p.n), [4, 4, 2]); // those that reached the last round rank first
+  assert.ok(plans[0].trophies >= plans[1].trophies && plans[3].trophies >= plans[4].trophies);
+  const again = attack(base, { army: 'bowlers', angle: plans[0].angle, v: plans[0].v, seed: 4 });
+  assert.ok(again.pct > 0 && again.end);
 });

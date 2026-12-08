@@ -63,61 +63,66 @@ before a session ends or is compacted (owner's standing request).
   picks by scouting skill, `stress()` reports per army and overall. `overall.weakSide` is gone
   (sides are now chosen by the attacker, not swept).
 - **Plan shapes.** Every plan reads its numbers from `this.v` (`SHAPE` per class in `plans.js`,
-  overridable per army with `shape`, alternatives in `shapes`, per attack with `o.v`). No army
-  defines `shape` or `shapes` yet; the hooks are there.
+  overridable per army with `shape`, per attack with `o.v`; the alternatives a scouting attacker
+  tries are the army's `grid`).
 - **Ground plans reworked** (`Smash`): Queen, Healers, Warden and Duke go in just behind the main
   pack; only the King and flank troops take the flank. Healers leave a full-health target
   (`HEALER_SWITCH` in `units.js`). Spells and abilities fire on incoming fire (`Script.pressure`).
-- **Calibration.** Each army has fitted `jitter`, `scout`, `edge` in `armies.js`. `edge` (attackers
-  take `1/edge` of all damage) is an honest fudge for player skill the scripts lack; four armies
-  need 1.1–1.25, Dragons and Bowlers + Sky Wagon need none. Results, the held-out check and the
-  caveats are in `docs/SIMULATOR.md` under "Calibration". In short: all six armies land within
-  about 0.1★ and 3 points of destruction of the real Legend figures on bases the fit never saw;
-  Barch never three-stars (real 13 %).
+- **Calibration.** Each army has fitted `jitter` and `scout` in `armies.js`; `edge` is 1 for all
+  (see the next section). Results, the held-out check and the caveats are in `docs/SIMULATOR.md`
+  under "Calibration".
 - **Tools** (`cd coc`, all use every core; bases are built at max level, Legend I unless told):
   - `node tools/calib/make-bases.mjs` — regenerates `bases.json` (fitted on) and `holdout.json`.
   - `node tools/calib/check.mjs [attacksPerArmyPerBase=16] [league]` — the armies as shipped
-    against real figures; `BASES=holdout` for the held-out set. About 1.5 min per set.
+    against real figures; `BASES=holdout` for the held-out set, `ONLY=lalo,bowlers` for some
+    armies, `SEED=61` for another draw, `ARMY_SET='{"bowlers":{"variants":20}}'` to try settings
+    without editing `armies.js`. About 6 min per set on four cores.
   - `[EDGE=1,1.2] [JITTER=0.2,0.45] [VERBOSE=1] node tools/calib/fit.mjs [armies|all] [runsPerPlan=3] [league]`
-    — grid fit of jitter × scout × edge; prints `FIT {...}`. About 15 s per (army, edge, jitter).
+    — grid fit of jitter × scout (× edge, default 1 only); prints `FIT {...}`. About 2 min per
+      (army, jitter) for an army that plans with 12 variations; it attacks with every scouted plan.
   - `node tools/calib/grid.mjs <armies> '<json list of shapes>' [jitter]` — compares plan shapes
     over 8 sides × 6 bases. `node tools/calib/tune.mjs <army> [passes] [seedsPerSide]` — coordinate
     search over shape numbers (found nothing worth keeping for the Bowler smash).
 - **Refit when** a plan, an army, unit mechanics or `ASSUMPTIONS` change: run `check.mjs` first;
   if an army has drifted, run `fit.mjs` for it and update `armies.js` and the table in
   `docs/SIMULATOR.md`.
-- A stress test in the app is now 96 battles, about 17–22 s on a desktop core; slower on a phone.
+- A stress test in the app is now 418 battles (three armies plan with 106 rehearsals each). The
+  app sends one job per army to its worker pool, so with three or four workers the wait is
+  about that of the heaviest army.
 - The v1 scorer (`js/analyze.js`) still drives the generator and the Analyze tab; step 4 replaces it.
 
-## Open issue: the `edge` fudge (owner objected, 8 Dec 2026)
-- The owner's words: "This clearly seems like a bad idea if we're trying to build something that
-  can simulate attacks to find an optimal base layout?" and asked whether the data really is
-  Legend League, since 25 % is the Legend I defence buff.
-- Checked: the data is mostly Legend I but mixes in `homeVillage` and `ranked` battle types (no
-  split published); no single league setting fits all six armies without `edge`; and base
-  rankings with and without `edge` agree only loosely. Details and the table are in
-  `docs/SIMULATOR.md` under "Calibration".
-- Do not start step 4 on the fudge as it stands. Ways forward, to agree with the owner: (a) make
-  the LaLo, Bowler smash and Thrower scripts play better until `edge` can be 1; (b) in step 4
-  score every candidate with and without `edge` and keep only bases that do well both ways;
-  (c) fit to the owner's own Legend III defences on the owner's real layout, which removes the
-  league, data-mix and generated-base problems at once.
-
-## In progress: rewriting the three weak scripts from real playbooks (owner asked, 8 Dec 2026)
-- Owner: "Actual player attack behaviour is needed for this simulator. Troop placement, order and
-  timing is make or break." The goal is `edge` 1 for every army.
-- `docs/research/attack-playbooks.md` holds the sourced playbooks. The three findings that matter:
-  the Super Bowler smash is a **Queen Charge, then Recall, then smash** (the 3 Invisibilities are
-  for the Queen; the Clan Castle carries Recall + Totem + Poison); the Thrower list with 3
-  Earthquakes uses the **Giant Arrow + Rocket Backpack snipe**, not Magic Mirror; every army is
-  staged **value first, funnel second, main army third**.
-- `node tools/calib/diagnose.mjs <army> [edge] [jitter] ['<shape json>'] [league] [verbose]` prints
-  why each attack fell short. Before the rewrite, at `edge` 1 every ground army lost its main
-  troops at 60–90 s with about 70 % done and the outside ring standing; spell timing, deployment
-  width and funnel delay alone did not change that.
-- Order of work: Bowlers (Queen Charge), Throwers (snipe list), LaLo (enter through the opener's
-  hole, waves, Tome at the core, early cleanup). After each: `diagnose.mjs`, then `fit.mjs` with
-  `EDGE=1`, update `armies.js` and the tables in `docs/SIMULATOR.md`.
+## The `edge` fudge is gone (owner objected 8 Dec 2026; removed the same day)
+- Step 3 first shipped with `edge` (attackers take `1/edge` of all damage) at 1.1–1.25 for four
+  armies, as a stand-in for player skill. The owner: "This clearly seems like a bad idea if we're
+  trying to build something that can simulate attacks to find an optimal base layout?" and then:
+  "Actual player attack behaviour is needed for this simulator. Troop placement, order and timing
+  is make or break." Both right: base rankings with and without the fudge agreed only loosely.
+- **Every army now runs at `edge` 1** (a test enforces it). The `Battle` option stays for
+  experiments. What replaced it:
+  1. **Scripts rewritten from real playbooks** (`docs/research/attack-playbooks.md`): the Super
+     Bowler smash is a Queen Charge, then Recall, then the smash (`QueenCharge` in `plans.js`,
+     `Battle.recall` / `redeploy`); the Thrower list is the Giant Arrow + Rocket Backpack snipe
+     list with late Ruin Witches; LaLo goes in two waves where the opener cleared, uses the Tome
+     at the core (`coreOf`) and sends cleanup right after it.
+  2. **Planning for the base** (`scout()` in `index.js`): besides the eight sides, an army with a
+     `grid` rehearses random variations of its plan on the two best sides and re-rehearses the
+     leaders. This was the missing piece: no fixed plan is good on every base, but the best of
+     40 variations plays about as well as real players do. See "Scouting" in `docs/SIMULATOR.md`.
+- Results, held-out check and what is still off: "Calibration" in `docs/SIMULATOR.md`.
+- Lessons worth keeping:
+  - `fit.mjs` at `scout` 1 rests on 18 attacks per setting and picks the best of many settings,
+    so it flatters. Always confirm with `check.mjs` (96 attacks per army, the app's own code path).
+  - A plan that rehearsed well once is usually luck. The finals in `scout()` rank a plan that
+    held up over four rehearsals above one seen once; without that the Bowlers lost 3 trophies.
+  - A `SHAPE` that spreads its parent's must be assigned after the parent's (bottom of
+    `plans.js`); when it was not, every Thrower setting was `undefined` and the army scored 96 %.
+  - `node tools/calib/diagnose.mjs <army> [edge] [jitter] ['<shape json>'] [league] [verbose]`
+    prints why each attack with the standard plan fell short.
+- Still open on the attack side: the 7-Bowler Sky Wagon list is played by real attackers as a
+  Duke-opens-alone plan (not implemented; the old Smash already matches its results); LaLo wave
+  sizes and Haste placement rest on thin sources; Dragons and Bowlers + Sky Wagon do not plan per
+  base (they match real results without it), so a weakness only those two armies could exploit
+  from one particular side is under-weighted.
 
 ## Which league (settled 8 Dec 2026)
 - The owner is in **Legend III** and cares most about that league: "if data is lacking for it then
@@ -129,21 +134,23 @@ before a session ends or is compacted (owner's standing request).
   defence, and the Thrower army three-stars it every time. Near that ceiling the search has little
   to tell bases apart. Real Legend III attackers are weaker than Legend I attackers, by an unknown
   amount. Options, best first: (a) the owner's Legend III defence log (army, stars, percentage for
-  a week or two of defences) to refit `jitter` / `scout` / `edge` for Legend III; (b) search under
+  a week or two of defences) to refit `jitter` / `scout` for Legend III; (b) search under
   Legend I modifiers, where the attackers are calibrated, and report the winners under Legend III
   as well; (c) assume Legend III results equal Legend I results and refit to that.
 - Never send the player tag to an outside service without asking.
 
 ## Ideas held for step 4
-- Speed first: a candidate base costs 96 battles (about 20 s on one core). Profile the nav floods
+- Speed first: a candidate base costs 418 battles (over a minute on one core), most of it
+  planning. The search will need a cheap first screen (fewer variations, fewer armies) and the
+  full stress test only for the survivors. Profile the nav floods
   and nearest-target scans; consider fewer rehearsals (four sides, then the neighbours of the best)
   and early stopping of hopeless candidates. Node worker threads are already set up in
   `tools/calib/pool.mjs`; in the app, several Web Workers.
 - Search at max levels or the owner's levels? The owner's are nearly max; use theirs.
 - Free-form layouts: the editor already allows any placement; the search needs moves (shift a
   building, swap two, move a wall run, re-draw a compartment) rather than the v1 grid styles.
-- Still untried on the attack side: alternative `shapes` per army (wider or narrower flank, Queen
-  walk side), per-base Earthquake choice for Barch, Totem placement to protect a Queen walk.
+- Still untried on the attack side: a smarter plan search than random draws (mutate the
+  leaders), grids for Dragons and Bowlers + Sky Wagon, Totem placement to protect a Queen walk.
 
 ## Owner's village (from the export)
 97 buildings, 49 traps, 350 walls (286 L19, 64 L20): matches the inventory in `js/data.js`.

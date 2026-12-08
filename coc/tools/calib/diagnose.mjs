@@ -45,6 +45,7 @@ for (const [bi, layout] of layouts.entries()) {
     const far = left.filter((b) => Math.hypot(b.cx - th.cx, b.cy - th.cy) > 12).length;
     const heroes = bt.att.filter((u) => u.k.hero && !u.k.clone && u.alive).length;
     const why = bt.stars === 3 ? '3star' : bt.endReason === 'time' ? 'time' : !thAt ? 'died-noTH' : far >= left.length * 0.6 ? 'died-outside-left' : 'died-core-left';
+    if (plan.qStat) (globalThis.QS ||= []).push(plan.qStat);
     rows.push({ bi, s, stars: bt.stars, pct: bt.pct, tr: trophies(bt.stars, bt.pct), t: bt.t, why, packGone, pctAtGone, thAt, half, left: left.length, defs, far, dead, heroes });
     if (verbose === '1') console.log(`${layout.name.padEnd(12)} s${s} ${bt.stars}★ ${String(bt.pct).padStart(3)}% end ${bt.t.toFixed(0).padStart(3)}s ${bt.endReason.padEnd(9)} pack gone ${packGone === null ? '  -' : packGone.toFixed(0).padStart(3)}s at ${String(pctAtGone).padStart(2)}%  TH ${thAt === null ? '  -' : thAt.toFixed(0).padStart(3)}s  left ${String(left.length).padStart(2)} (def ${String(defs).padStart(2)}, far ${String(far).padStart(2)})  heroes dead ${Object.entries(dead).map(([k, t]) => k + t).join(' ') || '-'}  ${why}`);
   }
@@ -58,3 +59,8 @@ for (const r of rows) by[r.why] = (by[r.why] || 0) + 1;
 console.log('  outcomes: ' + Object.entries(by).map(([k, c]) => `${k} ${c}`).join(', '));
 const g = rows.filter((r) => r.packGone !== null);
 if (g.length) console.log(`  main troops gone in ${g.length}/${n} attacks, on average at ${(g.reduce((a, r) => a + r.packGone, 0) / g.length).toFixed(0)}s with ${(g.reduce((a, r) => a + r.pctAtGone, 0) / g.length).toFixed(0)}% done; battle ends at ${avg((r) => r.t).toFixed(0)}s on average`);
+if (globalThis.QS) {
+  const q = globalThis.QS;
+  const m = (f) => (q.reduce((a, r) => a + f(r), 0) / q.length).toFixed(2);
+  console.log(`  Queen charge: ${m((r) => r.t)}s, ${m((r) => r.pct)}% taken, Queen back alive ${m((r) => (r.hp > 0 ? 1 : 0))} with ${m((r) => r.hp)} health and ${m((r) => r.healers)} Healers`);
+}

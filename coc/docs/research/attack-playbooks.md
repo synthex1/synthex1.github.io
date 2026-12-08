@@ -59,7 +59,7 @@ List (LL top 3-Invis variation): 5 Super Bowlers, 5 Healers, 2 Ice Golems, 3 Sup
 2. **Queen + 5 Healers** at the edge of the chosen compartment. `[H]` BP18-5, BP19-3 (QC step), FW Ice_Golem. Angry Jelly makes her prefer defences for its duration, so she leaves non-defensive buildings behind. `[H]` FW Angry_Jelly
 3. **Ice Golem in front of her**, then **Super Wall Breakers** to open the compartment she must enter; the Golem's death freeze buys her time on heroes and key defences. `[H]` BP18-5, BP19-E
 4. **Keep her alive:** cycle Invisibility when the Guardian or a heavy defence locks on; Rage when she starts taking heavy damage; Totem to pull nearby defences. `[H]` BP18-5, BP19-E, BP-SQC. Headhunter slipped in when she meets a defending hero saves her ability. `[M]` FW Headhunter
-5. **Stop condition:** one full compartment cleared and the target objective dead, then **Recall** the Queen. `[H]` BP19-5, BP18-5, LL. A Recall with a non-Phoenix pet brings back the hero plus at most four Healers at max level. `[H]` FW Recall_Spell
+5. **Stop condition:** one full compartment cleared and the target objective dead, then **Recall** the Queen. `[H]` BP19-5, BP18-5, LL. With any pet other than the Phoenix, a level-4 Recall brings back the hero, the pet and only four Healers. `[H]` FW Recall_Spell
 6. **Second funnel:** King, and in the TH18 write-up also the Duke, on the flank opposite the Queen's cleared side; the Duke pushes into a side compartment. `[M]` BP18-5. BP19-5 instead puts the Duke **behind the Bowlers** as support. Sources disagree; with Stun Blaster he is used with the pack, with Fire Heart/Revenge Deck he opens alone (see variant). `[M]`
 7. **Main push, in this order:** Wall Breaker into the entry wall, **immediately** the remaining Ice Golem (Trottino: because the entry held a defence and two heroes), then Super Bowlers, Warden, the recalled Queen with Healers, Troop Launcher. `[H]` BP-TSB, BP18-5, BP18-3. Trottino also drops a Rage on the entry section with the Bowlers when it is defended. `[M]` BP-TSB. Apprentice Warden goes in with the pack; he does not reliably follow troops, so he needs the same funnel. `[M]` FW Apprentice_Warden. No source gives second-level delays.
 8. **Troop Launcher** is stationary with unlimited range; each barrel lands on the group with the most housing and holds a Giant (lands first), Barbarians, Archers, Wall Breakers and one CC troop, lowest housing first (Balloon, then Super Valkyrie, then Super Yeti). It needs at least a 2-housing unit on the field to start, and loses HP over time. `[H]` FW Troop_Launcher. Its Wall Breakers keep opening walls as the push advances. `[M]` BP18-5 (Meteor Golem army)
@@ -90,7 +90,7 @@ LL list: Queen Giant Arrow + Action Figure, Duke Fire Heart + Revenge Deck, King
 2. Ice Golems + Bowlers along the Duke's cleared path with Healers, Warden and **Sky Wagon together**; the Wagon's Balloons take the Seeking Air Mines for the Healers. `[H]` BP18-3, BP17-5, BP-SW
 3. King and Queen on the opposite side for the second funnel; Queen's Giant Arrow fired to snipe defences on that flank. `[M]` BP18-3
 4. Rage + Warden ability together at the core, second Rage immediately after. `[H]` BP18-3
-5. **Revive the Duke only once the pack has reached where he fell.** `[H]` BP18-3, BP18-5
+5. **Revive the Duke only once the pack has reached where he fell.** `[H]` BP18-3; same tip in https://blueprintcoc.com/blogs/town-hall-18/best-th18-hydra-army-link
 6. Ruin Witch behind the Bowlers, never first. `[H]` BP-RW, FW Ruin_Witch. Totems replace the Invisibilities as the protection tool.
 
 ### Failure modes
@@ -187,7 +187,7 @@ LL top list: 16 Balloon Squads, Ice Hound, 3 Inferno Dragons, **4 Minions + 3 Ar
 ### Hero abilities
 - **Warden, Eternal Tome:** when the main wave enters the core / highest-damage zone. Too late kills the Balloons; too early leaves the core unprotected. Tome does not stop Sweeper push-back. `[H]` BP-EQ, BP-BL, FW Eternal_Tome
 - **Prince, Dark Orb:** straight after the Tome to slow the core, or saved for the back end, whichever has more pressure. It travels far and can wake the Town Hall weapon or an Invisibility Tower. `[M]` BP18-3, BP18-5, FW Dark_Orb. Dark Crown grows as troops die, making him the late finisher. `[M]` FW Dark_Crown
-- **Duke, Rocket Backpack:** opener only. Phoenix keeps him fighting on the far side afterwards. `[M]` LL, FW
+- **Duke, Rocket Backpack:** opener only; the flight ends at the far edge, so he then fights alone on the far side with the Phoenix as his second life. `[H]` for the flight (FW Rocket_Backpack), `[L]` for his role afterwards
 - **Queen, Giant Arrow:** opener; she then works a flank as a funnel hero with the Action Figure Giant. `[L]` inference from BP-EQ, BP18-3
 
 ### Failure modes
