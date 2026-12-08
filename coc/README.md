@@ -10,7 +10,7 @@ Open `coc/index.html` through any static file server (it uses ES modules and a m
 - **Edit** — tap to select, drag to move, draw and erase walls, place unplaced buildings, turn directional defences, rotate or mirror the whole base. Undo and redo throughout.
 - **Analyze** — an overall score, its parts, a pressure test per army type with the attacker's best side, and findings you can tap to highlight on the map.
 - **Build** — a step-by-step checklist for copying the base into the game by hand, one building type at a time. There is no way to import a layout into the game from outside it.
-- **Saved** — layouts are stored in the browser; share links, JSON and a picture export move them elsewhere.
+- **Saved** — layouts are stored in the browser; a copyable base code, JSON and a picture move them elsewhere.
 
 ## How scoring works
 

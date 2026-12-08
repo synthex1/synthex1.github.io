@@ -636,10 +636,10 @@ function saveCurrent() {
 }
 function tabSaved(el) {
   el.innerHTML = `
-    <div class="row"><button class="btn pri" data-s="save">Save current</button><button class="btn" data-s="link">Copy share link</button>
-      <button class="btn" data-s="png">Picture</button><button class="btn" data-s="json">JSON</button></div>
+    <div class="row"><button class="btn pri" data-s="save">Save current</button><button class="btn" data-s="link">Copy code</button>
+      <button class="btn" data-s="png">Picture</button><button class="btn" data-s="json">Copy JSON</button></div>
     <div id="list"></div>
-    ${S.saved.length ? '' : '<p class="note">Saved bases are kept in this browser only. Use a share link or JSON to move one to another device.</p>'}
+    ${S.saved.length ? '' : '<p class="note">Saved bases are kept on this device only. Copy the code of a base to keep it somewhere safe or move it to another device.</p>'}
     <div class="h">Import</div>
     <textarea class="io" id="io" placeholder="Paste a share link, code or JSON"></textarea>
     <div class="row" style="margin-top:6px"><button class="btn" data-s="import">Import</button></div>`;
@@ -663,9 +663,8 @@ function tabSaved(el) {
       else { b.dataset.armed = '1'; b.textContent = 'Sure?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 2500); }
     } else if (b.dataset.s === 'save') saveCurrent();
     else if (b.dataset.s === 'link') {
-      const url = `${location.origin}${location.pathname}#l=${encodeLayout(S.layout)}`;
-      try { await navigator.clipboard.writeText(url); toast('Share link copied.'); } catch { $('#io').value = url; toast('Copy the link from the box below.'); }
-    } else if (b.dataset.s === 'json') download(`${fileName()}.json`, new Blob([JSON.stringify(S.layout)], { type: 'application/json' }));
+      copyOut(encodeLayout(S.layout), 'Base code copied.');
+    } else if (b.dataset.s === 'json') copyOut(JSON.stringify(S.layout), 'JSON copied.');
     else if (b.dataset.s === 'png') exportPng();
     else if (b.dataset.s === 'import') {
       const raw = $('#io').value.trim();
@@ -686,12 +685,10 @@ function normalise(o) {
   for (const it of o.items || []) if (DEF[it?.t] && Number.isInteger(it.x) && Number.isInteger(it.y)) b.add(it.t, it.x, it.y, (it.r | 0) % 8);
   return b.toLayout();
 }
-const fileName = () => (S.board.name || 'base').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'base';
-function download(name, blob) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+// Clipboard first; if the browser refuses, put the text in the import box to copy by hand.
+async function copyOut(text, ok) {
+  try { await navigator.clipboard.writeText(text); toast(ok); }
+  catch { const io = $('#io'); if (io) { io.value = text; io.select(); } toast('Copy it from the box below.'); }
 }
 function exportPng() {
   const size = 1400, c = document.createElement('canvas');
@@ -701,10 +698,18 @@ function exportPng() {
   c.width = size; c.height = h;
   v.fit(size, h, 16);
   draw(c.getContext('2d'), v, S.layout, { dpr: 1, w: size, h });
-  c.toBlob((blob) => blob && download(`${fileName()}.png`, blob), 'image/png');
+  // Shown in the page rather than downloaded, so it also works where downloads are blocked.
+  c.toBlob((blob) => {
+    if (!blob) return;
+    const box = $('#shot'), img = $('img', box);
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(blob);
+    box.hidden = false;
+  }, 'image/png');
 }
 
 // ------------------------------------------------------------------ boot
+$('#shotx').onclick = () => { $('#shot').hidden = true; };
 new ResizeObserver(resize).observe(stage);
 restore();
 $('#name').value = S.board.name;
