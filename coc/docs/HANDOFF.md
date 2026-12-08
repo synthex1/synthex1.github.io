@@ -52,6 +52,19 @@ before a session ends or is compacted (owner's standing request).
 - Ideas held for step 3: fit `jitter`, `balloonFirst`, `wallCost` per army against the real
   figures; replace fixed script choices (side, flank width, spell timing) with a small search.
 
+## Side track: pathing lab (`lab/`)
+Owner's idea: pin down movement and targeting exactly, one simple scenario at a time, from screen
+recordings of real attacks (single-player map "Paper Map"). No automation of the game: the owner
+plays and records, Claude reads the videos. `lab/README.md` has the method, results and the test
+sheet; `lab/vision.py` (grid from wall tops, alignment across clips) and `lab/bars.py`
+(health-bar tracking) are the tools; `lab/paper_map.json` is the map so far.
+State 8 Dec 2026: pilot and repeat of one P.E.K.K.A drop analysed; same targets, wall and timing in
+both. The pilot's broken wall is corrected to (5, 5). Evidence that a Hidden Tesla's reveal makes a
+walking troop retarget; the simulator does not do this. Tests A-C sent to the owner; waiting for
+recordings. Simulator changes not yet made: retarget on reveal (once Test B confirms), the
+per-unit random offset that changes which wall is broken, and a check of `nearestBuilding`'s
+distance rule against Test A.
+
 ## Owner's village (from the export)
 97 buildings, 49 traps, 350 walls (286 L19, 64 L20): matches the inventory in `js/data.js`.
 Below max on 8 Dec 2026: Air Defense 14/16/16/16/17 (three upgrading), X-Bow 13 x4, Hidden Tesla 17 x5,

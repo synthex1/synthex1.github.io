@@ -77,7 +77,44 @@ Health-bar anchor to feet: the troop's feet sit about (+27, +114) px from the le
 bar at this zoom, i.e. about (+2.2, +1.4) tiles in anchor coordinates. Uncertain by about half
 a tile until it is checked against a known stand position.
 
-Open questions for the next tests, in order:
+### What the repeat suggests
+
+In the repeat the P.E.K.K.A changed course at the moment the Hidden Tesla appeared, and in both
+runs the wall it broke, (5, 5), leads to the Tesla rather than to its first target, the left tower.
+The simplest reading: a troop picks a new target when a Hidden Tesla is revealed, not only when its
+target dies. Test B below checks this directly.
+
+## Map
+
+`paper_map.json`: 344 walls stitched from the three screenshots (each screenshot gets its own grid
+fit; they are aligned to each other and to the recordings by matching wall sets, about 95 % of
+overlapping walls agree). Buildings are placed for the top of the base only. Building types are by
+eye. The rest of the buildings still have to be placed before a full-base replay.
+
+## Next tests (sent 8 Dec 2026)
+
+Same set-up as before: single player, Paper Map, fully zoomed out with the top corner in view, no
+panning, start recording before the first drop. Exact tapping does not matter: every drop is
+measured from the video.
+
+**Test A — how is "nearest" measured?** About 10 Barbarians (any troop with no target preference
+will do), dropped one at a time about half a second apart, in a short row above the top corner:
+start where the P.E.K.K.A was dropped and finish about 1.5 wall-block widths to the right. Each
+Barbarian goes for the left tower or the right tower. Where the choice flips tells the rule:
+measured to the centre, the flip is about half a block right of the pilot drop; measured to the
+footprint edge, about 0.8 of a block right (positions (-1.4, -0.6) and (-1.1, -0.9) on the line
+four tiles above the corner). Also note whether every Barbarian gets its own crosshair.
+
+**Test B — does a Hidden Tesla's reveal pull a walking troop?** One P.E.K.K.A at about (3, -2):
+one wall block right of the top corner and three to four blocks above it. Its first target is the
+right tower under every distance rule (by about 1.3 tiles), and the Tesla should appear within a
+second of walking. If the troop switches, it breaks a wall at (6, 2) or (7, 2) and hits the Tesla
+first; if not, it breaks one of (8..10, 2) and hits the right tower first.
+
+**Test C (optional)** — the original P.E.K.K.A drop a third time, to see whether the side-step
+in the repeat comes back.
+
+Older open questions, in order:
 1. Does a troop choose a new target after it breaks a wall (and how is "nearest" measured then)?
 2. Is "nearest" measured to the building's centre or to the edge of its hitbox? Needs a drop
    where the two answers differ by at least a tile, because positions are only good to ±0.3.
