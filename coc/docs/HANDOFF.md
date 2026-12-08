@@ -11,8 +11,8 @@ The owner uses the tool on an iPhone (dense UI is fine) inside Claude as a publi
 not need to be live on the GitHub Pages site. Do not open a pull request unless asked.
 
 ## Agreed plan ("Option B, calibrated with Legend data, checked with C")
-1. Unit-level tick simulator + the two most-used Legend armies + replay view.  <- in progress
-2. Four more armies (about 80 % of Legend attacks covered).
+1. Unit-level tick simulator + the two most-used Legend armies + replay view.  <- done 8 Dec 2026
+2. Four more armies (about 80 % of Legend attacks covered).  <- next
 3. Attack-plan search, and calibration against per-army Legend results (`data/legend-th19.js`).
 4. Free-form (non-grid) base search with the simulator as the only judge. Guardian choice, crafted
    defence, Spell Tower modes, X-Bow / Multi-Gear / Inferno modes, Hall type and defensive Clan Castle
@@ -31,9 +31,26 @@ before a session ends or is compacted (owner's standing request).
 - `data/village.js` — the owner's exported levels (8 Dec 2026). Nearly max; see below.
 - `tools/trim-data.py` — regenerates the two data files from fresh upstream clones.
 - `docs/research/` — research notes with sources and confidence tags. `th19-meta.md` is the main one.
-- `js/sim/` — the new simulator (step 1).
+- `js/sim/` — the battle simulator (step 1). Architecture, assumptions and known gaps: `docs/SIMULATOR.md`.
+- `docs/research/mechanics-{defence,attack-troops,heroes}.md` — the spec sheets the simulator was
+  written from. Re-read the relevant one before adding an army.
+- The app's **Attack** tab runs one attack with a replay, or a stress test of every army from
+  every side, with the defensive settings as dropdowns.
 - Neither upstream data repo declares a licence. The trimmed copies hold numbers only. Mention this
   before anything is merged to the public site.
+
+## State after step 1
+- Two armies run end to end: Balloon Squad LaLo and Super Bowler smash (`js/sim/armies.js`, `plans.js`).
+- Uncalibrated: on generated bases LaLo scores about 2.0 stars / 84 %, Bowlers about 1.9 / 73 %,
+  against real 2.23 / 90 % and 2.18 / 87 %. The Bowler plan is the weaker model.
+- The v1 scorer (`js/analyze.js`) still drives the generator and the Analyze tab. It is not yet
+  replaced by the simulator; that happens in step 4.
+- For step 2 the next four army kinds by share in `data/legend-th19.js` are: Dragon + Dragon Rider
+  with Sky Wagon (10.7 %), Super Bowlers with Sky Wagon (7.5 %), id 4000195 with no siege (5.3 %),
+  id 4000132 with Troop Launcher (5.2 %). Look the ids up in `data/game.js`; each needs its troops in
+  `roster.js`, hero equipment in `GEAR`, and a plan.
+- Ideas held for step 3: fit `jitter`, `balloonFirst`, `wallCost` per army against the real
+  figures; replace fixed script choices (side, flank width, spell timing) with a small search.
 
 ## Owner's village (from the export)
 97 buildings, 49 traps, 350 walls (286 L19, 64 L20): matches the inventory in `js/data.js`.

@@ -1,0 +1,743 @@
+// Attacking side: troops, siege machines, heroes with their equipment and pets, and spells.
+//
+// Attackers are other Legend players, so everything here is at maximum level and attacking
+// heroes carry the league penalty. Numbers come from the game tables where a row exists and
+// from docs/research/mechanics-*.md otherwise; guesses are in stats.js ASSUMPTIONS.
+
+import { DT, rectDist } from './common.js';
+import { addZone, quake } from './spells.js';
+import { ASSUMPTIONS as A, LEAGUES, HERO, EQUIP, at, troopKind, customKind, freezeAround } from './stats.js';
+
+const CENTER = 22;
+
+// ---------------------------------------------------------------- helpers
+// Buildings and defending units near the segment from (x0, y0) along unit vector (ux, uy).
+function alongLine(bt, x0, y0, ux, uy, len, r, onBuilding, onUnit) {
+  for (const b of bt.B) {
+    if (!b.alive) continue;
+    const px = b.cx - x0;
+    const py = b.cy - y0;
+    const along = px * ux + py * uy;
+    if (along < -b.hr || along > len + b.hr) continue;
+    if (Math.abs(px * uy - py * ux) <= r + b.hr) onBuilding(b, Math.max(0, along));
+  }
+  if (onUnit) {
+    for (const d of bt.dfn) {
+      if (!d.alive) continue;
+      const px = d.x - x0;
+      const py = d.y - y0;
+      const along = px * ux + py * uy;
+      if (along < 0 || along > len) continue;
+      if (Math.abs(px * uy - py * ux) <= r) onUnit(d, along);
+    }
+  }
+}
+
+// Direction a hero is "facing": at its target, else at the middle of the base.
+function facing(u) {
+  if (u.aim) return u.aim;
+  const tg = u.tgt && u.tgt.alive ? u.tgt : null;
+  const tx = tg ? (u.tt === 1 ? tg.cx : tg.x) : CENTER;
+  const ty = tg ? (u.tt === 1 ? tg.cy : tg.y) : CENTER;
+  const dx = tx - u.x;
+  const dy = ty - u.y;
+  const d = Math.hypot(dx, dy) || 1;
+  return [dx / d, dy / d];
+}
+
+// Chain lightning from a struck target to nearby buildings (Electro Fangs, Electromites).
+function chainFrom(bt, u, x, y, first, dmg, n, r, keep) {
+  const seen = new Set([first]);
+  for (let i = 0; i < n; i++) {
+    let best = null;
+    let bd = r;
+    for (const b of bt.B) {
+      if (!b.alive || b.hidden || seen.has(b) || bt.t < b.hideUntil) continue;
+      const d = rectDist(x, y, b);
+      if (d <= bd) {
+        bd = d;
+        best = b;
+      }
+    }
+    if (!best) break;
+    seen.add(best);
+    bt.hit(best, dmg, u, 'chain');
+    dmg *= keep;
+    x = best.cx;
+    y = best.cy;
+  }
+}
+
+const frostHit = (bt, u, tg, tt) => {
+  if (tt === 1 && tg.alive) {
+    tg.slowUntil = bt.t + A.frost.dur;
+    tg.slowF = A.frost.f;
+  }
+};
+
+// ---------------------------------------------------------------- troops
+const T = (name, extra, level) => troopKind(name, level, extra, 'att');
+
+const icePup = () =>
+  customKind('a-icepup', () => ({ name: 'Ice Pup', hp: 50, dps: 35, dmg: 35, cd: 1, range: 2.25, speed: 4, fly: true, air: true, ground: true, housing: 1, weight: 0.5, fight: true, onHit: frostHit }));
+
+const electromite = () =>
+  customKind('a-electromite', () => ({
+    name: 'Electromite', hp: 600, dps: 376, dmg: 376, cd: A.electromiteCd, range: 2, speed: 3, fly: false, air: false, ground: true, housing: 3, weight: 1, jump: true,
+    onHit: (bt, u, tg, tt, dmg) => tt === 1 && chainFrom(bt, u, tg.cx, tg.cy, tg, dmg * 0.8, 2, 3, 0.8),
+  }));
+
+const TROOP_EXTRA = {
+  Balloon: { prefer: ['def', 'any'], fight: false, first: A.balloonFirst, splashR: 1.2, splashBuildings: true, deathR: 1.2, halfBoost: true, trapDr: 0.8 },
+  'Ice Hound': {
+    prefer: ['ad', 'def', 'any'], fight: false, halfBoost: true, onHit: frostHit,
+    onDeath: (bt, u) => {
+      freezeAround(bt, u.x, u.y, A.iceHoundFreezeR, 5.75, 0);
+      for (let i = 0; i < 18; i++) bt.spawn(icePup(), u.x + Math.cos(i * 0.35) * 1.3, u.y + Math.sin(i * 0.35) * 1.3, 0);
+    },
+  },
+  // stage 1 for 1.7 s on one target, then x2, then x20 after 3.2 s
+  'Inferno Dragon': { cont: true, beam: [1.7, 93, 3.2, 186, 1860] },
+  Dragon: { splashR: 0.3 },
+  'Baby Dragon': { splashR: 0.3 },
+  Wizard: { splashR: 0.3 },
+  Healer: { ai: 'healer', fight: false, passive: true, heal: 58.8, heroHeal: 69.3 / 58.8, stack: [1, 1, 0.9, 0.9, 0.7, 0.4, 0.1, 0], splashR: 1.5, weight: 2 },
+  'Super Bowler': {
+    // the boulder lands three times, three tiles apart, on the line of the throw
+    strike: (bt, u, tg, tt, dmg) => {
+      const tx = tt === 1 ? tg.cx : tt === 2 ? tg.x : (tg % 44) + 0.5;
+      const ty = tt === 1 ? tg.cy : tt === 2 ? tg.y : Math.floor(tg / 44) + 0.5;
+      const dx = tx - u.x;
+      const dy = ty - u.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const first = Math.min(d, 3.2);
+      for (let i = 0; i < 3; i++) {
+        const x = u.x + (dx / d) * (first + 3 * i);
+        const y = u.y + (dy / d) * (first + 3 * i);
+        bt.later(0.15 + 0.25 * i, () => {
+          bt.blast(x, y, 0.6, dmg, u, 1);
+          bt.splash(x, y, 0.6, dmg, 1, false, true, u);
+        });
+      }
+    },
+  },
+  'Ice Golem': { prefer: ['def', 'any'], fight: false, halfBoost: true, onHit: frostHit, onDeath: (bt, u) => freezeAround(bt, u.x, u.y, 7.5, 9, 0) },
+  'Super Wall Breaker': { ai: 'breaker', fight: false, wallMul: 40, splashR: 1.6, suicide: true, deathR: 1.6, deathWallMul: 40, bomb: true },
+  'Wall Breaker': { ai: 'breaker', fight: false, wallMul: 40, splashR: 2, suicide: true, deathR: 2, deathWallMul: 40, bomb: true },
+  Valkyrie: { splashR: 1, splashBuildings: true },
+  'Super Valkyrie': {
+    splashR: 1, splashBuildings: true,
+    onDeath: (bt, u) => {
+      addZone(bt, { kind: 'rage', x: u.x, y: u.y, r: 4, t1: bt.t + A.superValkRage, dmg: 2.6, spd: 3.25, linger: 1, heroShare: 0.5 });
+      bt.note('spell', 'Rage', +u.x.toFixed(1), +u.y.toFixed(1), { r: 4, dur: A.superValkRage, color: 'rgba(200,80,255,0.18)' });
+    },
+  },
+  'Apprentice Warden': {
+    ai: 'warden', jump: true, follow: 3.5,
+    // Life aura: +26 % hitpoints for friends within 7 tiles (not sieges or Totems, not himself)
+    tick: (bt, u) => {
+      if (bt.tick % 5) return;
+      for (const a of bt.att) {
+        if (!a.alive || a === u || a.app || a.k.siege || a.k.noAura) continue;
+        const dx = a.x - u.x;
+        const dy = a.y - u.y;
+        if (dx * dx + dy * dy > 49) continue;
+        a.app = true;
+        a.max *= 1.26;
+        a.hp *= 1.26;
+      }
+    },
+  },
+  Headhunter: { jump: true, aggro: 6 },
+  'Super Yeti': {
+    onSpawn: (bt, u) => {
+      u.mites = 14;
+      u.miteAt = 800;
+      u.taken = 0;
+    },
+    onHurt: (bt, u, dmg) => {
+      u.taken += dmg;
+      while (u.mites > 0 && u.taken >= u.miteAt) {
+        u.miteAt += 400;
+        u.mites--;
+        bt.spawn(electromite(), u.x + (bt.rng.float() - 0.5), u.y + (bt.rng.float() - 0.5), 0);
+      }
+    },
+    onDeath: (bt, u) => {
+      for (; u.mites > 0; u.mites--) bt.spawn(electromite(), u.x + (bt.rng.float() - 0.5) * 2, u.y + (bt.rng.float() - 0.5) * 2, 0);
+    },
+  },
+};
+
+export function troop(name, level) {
+  const k = T(name, TROOP_EXTRA[name], level);
+  if (k.bomb && !k.armed) {
+    // Wall Breakers: the charge they carry goes off with their hit; killed early, only the death blast does
+    k.armed = true;
+    k.dmg = k.dps * k.cd + k.deathDmg;
+  }
+  return k;
+}
+
+// Drop what is left of the Clan Castle at a siege machine's position.
+const spill = (bt, u) => {
+  for (const k of u.cc || []) bt.spawn(k, u.x + (bt.rng.float() - 0.5) * 2, u.y + (bt.rng.float() - 0.5) * 2, 0);
+  u.cc = [];
+};
+
+// Sky Wagon: flies at defences and lobs barrels of troops at them.
+const skyWagon = () =>
+  T('Sky Wagon', {
+    siege: true, noHeal: true, noAura: true, prefer: ['def', 'any'], fight: false, weight: 1,
+    onSpawn: (bt, u) => {
+      u.barrels = 5;
+      u.nextAt = bt.t + 1.5;
+    },
+    strike: (bt, u, tg) => {
+      const dx = tg.cx - u.x;
+      const dy = tg.cy - u.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const x = tg.cx - (dx / d) * (tg.hr + 0.8);
+      const y = tg.cy - (dy / d) * (tg.hr + 0.8);
+      const extra = u.cc && u.cc.length ? u.cc.shift() : null;
+      bt.later(A.barrelFlight, () => {
+        const put = (k) => bt.spawn(k, x + (bt.rng.float() - 0.5) * 1.6, y + (bt.rng.float() - 0.5) * 1.6, 0);
+        for (let i = 0; i < 4; i++) put(troop('Minion', 13));
+        put(troop('Balloon', 12));
+        put(troop('Baby Dragon', 11));
+        if (extra) put(extra);
+      });
+      if (--u.barrels <= 0) bt.kill(u);
+    },
+    onDeath: spill,
+  });
+
+// Troop Launcher: stands where it is dropped and throws barrels of troops at the biggest group.
+const troopLauncher = () =>
+  T('Troop Launcher', {
+    siege: true, noHeal: true, noAura: true, ai: 'idle', fight: false, speed: 0, noPush: true, weight: 1,
+    onSpawn: (bt, u) => {
+      u.barrels = 7;
+      u.next = bt.t + 1.5;
+    },
+    tick: (bt, u) => {
+      u.hp -= 25 * DT; // falls apart on its own: 104 s at level 4
+      if (u.hp <= 0) return bt.kill(u);
+      if (bt.t < u.next) return;
+      // the friend with the most housing space gathered around it
+      let best = null;
+      let bs = 1.9;
+      for (const a of bt.att) {
+        if (!a.alive || a.k.siege || a.k.noAura || bt.t < a.awayUntil) continue;
+        let h = 0;
+        for (const o of bt.att) {
+          if (!o.alive || o.k.siege) continue;
+          const dx = o.x - a.x;
+          const dy = o.y - a.y;
+          if (dx * dx + dy * dy <= 9) h += o.k.hero ? 25 : o.k.housing || 1;
+        }
+        if (h > bs) {
+          bs = h;
+          best = a;
+        }
+      }
+      if (!best) return;
+      u.next = bt.t + 6;
+      const x = best.x;
+      const y = best.y;
+      const extra = u.cc && u.cc.length ? u.cc.shift() : null;
+      bt.later(Math.hypot(x - u.x, y - u.y) / A.launcherSpeed, () => {
+        const put = (k) => bt.spawn(k, x + (bt.rng.float() - 0.5) * 1.6, y + (bt.rng.float() - 0.5) * 1.6, 0);
+        put(troop('Giant', 12));
+        for (let i = 0; i < 2; i++) put(troop('Barbarian', 12));
+        for (let i = 0; i < 4; i++) put(troop('Archer', 12));
+        for (let i = 0; i < 2; i++) put(troop('Wall Breaker', 12));
+        if (extra) put(extra);
+      });
+      if (--u.barrels <= 0) bt.kill(u);
+    },
+    onDeath: spill,
+  });
+
+export const siege = (name) => (name === 'Sky Wagon' ? skyWagon() : troopLauncher());
+
+// ---------------------------------------------------------------- pets
+const P = (name, extra) => troopKind(name, undefined, { ai: 'pet', pet: true, housing: 20, weight: 3, ...extra }, 'pet');
+
+const booger = () =>
+  customKind('a-booger', () => ({ name: 'Booger', hp: 2000, dps: 150, dmg: 150, cd: 1, range: 1.5, speed: 2, fly: true, air: true, ground: true, housing: 4, weight: 1, noTrigger: true, fight: true }));
+
+const PETS = {
+  // does not fight while her hero lives; makes a Booger every 10 s, two at a time
+  Sneezy: () =>
+    P('Sneezy', {
+      passive: true, solo: true, prefer: ['def', 'any'],
+      onSpawn: (bt, u) => {
+        u.next = bt.t + 10;
+        u.kids = [];
+      },
+      tick: (bt, u) => {
+        if (bt.t < u.next) return;
+        u.next = bt.t + 10;
+        u.kids = u.kids.filter((b) => b.alive);
+        if (u.kids.length < 2) u.kids.push(bt.spawn(booger(), u.x, u.y, 0));
+      },
+    }),
+  // an egg until her hero first falls; then both fight on, untouchable, for 8.5 s
+  Phoenix: () => P('Phoenix', { splashR: 0.5, egg: true }),
+  Frosty: () => P('Frosty', { fight: true, near: 4.5, onHit: frostHit }),
+  'Greedy Raven': () => P('Greedy Raven', { prefer: ['res', 'any'], near: 8, fav: 'res', favMul: 5, tether: 7 }),
+  // rides on the hero for 40 s (untouchable), steering it onto defences; then fights beside it
+  'Angry Jelly': () =>
+    P('Angry Jelly', {
+      onSpawn: (bt, u) => {
+        u.awayUntil = bt.t + 40;
+        if (u.owner) {
+          u.owner.pref = ['def', 'any'];
+          bt.later(40, () => {
+            if (u.owner) u.owner.pref = null;
+          });
+        }
+      },
+    }),
+  'Poison Lizard': () => P('Poison Lizard', { fight: true, aggro: 6.5, jump: true }),
+  // hides itself and its hero for 4 s out of every 10
+  'Spirit Fox': () =>
+    P('Spirit Fox', {
+      near: 4.5,
+      onSpawn: (bt, u) => {
+        u.next = bt.t + 1;
+      },
+      tick: (bt, u) => {
+        if (bt.t < u.next) return;
+        u.next = bt.t + 10;
+        u.invisUntil = bt.t + 4;
+        if (u.owner && u.owner.alive) u.owner.invisUntil = Math.max(u.owner.invisUntil, bt.t + 4);
+      },
+    }),
+};
+
+// ---------------------------------------------------------------- hero equipment
+const BASE_HEAL = { 'Grand Warden': 295, 'Archer Queen': 460, 'Barbarian King': 3400, 'Minion Prince': 1100, 'Dragon Duke': 5000, 'Royal Champion': 1600 };
+
+const giantGiant = () =>
+  customKind('a-giantgiant', () => ({
+    name: 'Giant Giant', hp: 18500, dps: 700, dmg: 1400, cd: 2, range: 1, speed: 1.65, fly: false, air: false, ground: true, housing: 50, weight: 38,
+    prefer: ['def', 'any'], halfBoost: true, splashR: 0.6, splashBuildings: true, wallMul: 2, draw: 1.5,
+    // at half health: +50 % damage and +1.5 tiles/s for 20 s
+    onHurt: (bt, u) => {
+      if (u.angry || u.hp > u.max / 2) return;
+      u.angry = true;
+      u.dmgMul *= 1.5;
+      u.spdMul *= 1.9;
+      bt.later(20, () => {
+        u.dmgMul /= 1.5;
+        u.spdMul /= 1.9;
+      });
+    },
+  }));
+
+const snake = () =>
+  customKind('a-snake', () => ({ name: 'Snake', hp: 500, dps: 50, dmg: 50, cd: 1, range: 0.5, speed: 3, fly: false, air: false, ground: true, housing: 1, weight: 0.5, noTrigger: true }));
+
+const totemKind = () =>
+  customKind('a-totem', () => ({
+    name: 'Totem', hp: 14000, dps: 0, dmg: 0, cd: 1, range: 0, speed: 0, fly: false, both: true, air: false, ground: false, housing: 1, weight: 0,
+    ai: 'idle', passive: true, noHeal: true, noAura: true, noPush: true, noTrigger: true, draw: 1.3,
+    tick: (bt, u) => {
+      u.hp -= 334 * DT;
+      if (u.hp <= 0) bt.kill(u);
+    },
+  }));
+
+// Each entry: what the piece does when the ability button is pressed (`use`), every tick
+// (`tick`), per hit (`onHit`, `pctHit`), when hurt (`onHurt`) and at deployment (`init`).
+const GEAR = {
+  'Eternal Tome': {
+    // Warden and friends within 9 tiles take no damage for 7.2 s (1 s linger outside)
+    use: (bt, u) => {
+      addZone(bt, {
+        kind: 'custom', x: u.x, y: u.y, r: 9, t1: bt.t + 7.2,
+        fn: (b, z) => {
+          if (!u.alive) {
+            z.t1 = 0;
+            return;
+          }
+          const until = b.t + 1;
+          for (const a of b.att) {
+            if (!a.alive || a.k.both) continue;
+            const dx = a.x - u.x;
+            const dy = a.y - u.y;
+            if (dx * dx + dy * dy <= 81) a.invulnUntil = Math.max(a.invulnUntil, until);
+          }
+        },
+      });
+      bt.note('ability', 'Eternal Tome', +u.x.toFixed(1), +u.y.toFixed(1), { r: 9, dur: 7.2, color: 'rgba(255,230,120,0.2)', follow: u.id });
+    },
+  },
+  'Life Gem': {
+    // friends within 9 tiles gain +120 % of their current hitpoints (at most 1200) as a shield,
+    // for up to 260 housing space, biggest units first
+    tick: (bt, u) => {
+      if (bt.tick % 5) return;
+      const near = [];
+      for (const a of bt.att) {
+        if (!a.alive || a === u || a.k.siege || a.k.noAura || (a.k.hero && !A.lifeGemHeroes)) continue;
+        const dx = a.x - u.x;
+        const dy = a.y - u.y;
+        if (dx * dx + dy * dy <= 81) near.push(a);
+      }
+      const size = (a) => (a.k.hero ? 25 : a.k.housing || 1);
+      near.sort((p, q) => size(q) - size(p));
+      let cap = 260;
+      for (const a of near) {
+        const h = size(a);
+        if (h > cap) continue;
+        cap -= h;
+        if (!a.gem) {
+          a.gem = true;
+          a.shield += Math.min(1200, a.hp * 1.2);
+        }
+      }
+    },
+  },
+  'Heroic Torch': {
+    // 26.5 s: friends within 9 tiles take 15 % less damage, move faster and walk through walls
+    use: (bt, u) => {
+      addZone(bt, {
+        kind: 'custom', x: u.x, y: u.y, r: 9, t1: bt.t + 26.5,
+        fn: (b, z) => {
+          if (!u.alive) {
+            z.t1 = 0;
+            return;
+          }
+          const until = b.t + 1;
+          for (const a of b.att) {
+            if (!a.alive || a.k.siege || a.k.noAura) continue;
+            const dx = a.x - u.x;
+            const dy = a.y - u.y;
+            if (dx * dx + dy * dy <= 81) {
+              a.torchUntil = until;
+              a.ghostUntil = until;
+            }
+          }
+        },
+      });
+      bt.note('ability', 'Heroic Torch', +u.x.toFixed(1), +u.y.toFixed(1), { r: 9, dur: 26.5, color: 'rgba(255,160,60,0.14)', follow: u.id });
+    },
+  },
+  'Giant Arrow': {
+    // 1500 damage (double on Air Defenses) to everything on a two-tile-wide line to the map edge
+    use: (bt, u) => {
+      const [ux, uy] = facing(u);
+      alongLine(bt, u.x, u.y, ux, uy, 75, 1, (b) => bt.hit(b, b.t === 'ad' ? 3000 : 1500, null, 'spell'), (d) => bt.hurt(d, 1500, u));
+      bt.note('line', 'Giant Arrow', +u.x.toFixed(1), +u.y.toFixed(1), { ux, uy, len: 75, w: 1 });
+    },
+  },
+  'Action Figure': {
+    init: (bt, u) => {
+      u.regen = 40;
+    },
+    use: (bt, u) => {
+      u.invisUntil = Math.max(u.invisUntil, bt.t + 1);
+      bt.spawn(giantGiant(), u.x + 0.5, u.y + 0.5, 0);
+    },
+  },
+  'Monolith Arrow': {
+    init: (bt, u) => {
+      u.dr *= 0.9;
+    },
+    // extra damage per shot as a share of the target's hitpoints; shrinks as more army is deployed
+    pctHit: (u) => (u.bt.deployedHousing <= 180 ? 0.14 : u.bt.deployedHousing <= 250 ? 0.1 : 0.05),
+  },
+  'Rocket Backpack': {
+    // flies straight over the middle of the base to the far edge at 15 tiles/s, 2150 damage on the way
+    use: (bt, u) => {
+      const dx = CENTER - u.x;
+      const dy = CENTER - u.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const ux = dx / d;
+      const uy = dy / d;
+      // distance to where the line leaves the map
+      const lim = (p, v) => (v > 0 ? (45 - p) / v : v < 0 ? (-1 - p) / v : Infinity);
+      const len = Math.min(lim(u.x, ux), lim(u.y, uy));
+      alongLine(
+        bt, u.x, u.y, ux, uy, len, 1.5,
+        (b, along) => bt.later(along / 15, () => {
+          if (b.hidden) b.hidden = false;
+          bt.hit(b, 2150, null, 'spell');
+        }),
+        (e, along) => bt.later(along / 15, () => bt.hurt(e, 2150, u)),
+      );
+      u.awayUntil = bt.t + len / 15;
+      u.tgt = null;
+      const ex = u.x + ux * len;
+      const ey = u.y + uy * len;
+      bt.note('line', 'Rocket Backpack', +u.x.toFixed(1), +u.y.toFixed(1), { ux, uy, len, w: 1.5 });
+      bt.later(len / 15, () => {
+        u.x = ex;
+        u.y = ey;
+      });
+    },
+  },
+  'Electro Fangs': {
+    onHit: (bt, u, tg, tt) => chainFrom(bt, u, tt === 1 ? tg.cx : tg.x, tt === 1 ? tg.cy : tg.y, tt === 1 ? tg : null, 400, 4, 3, 0.8),
+  },
+  'Stun Blaster': {
+    // shockwave: 400 damage and 7.5 s stun to defences and defenders within 8 tiles
+    use: (bt, u) => {
+      const until = bt.t + 7.5;
+      for (const b of bt.B) {
+        if (!b.alive || b.resource || rectDist(u.x, u.y, b) > 8) continue;
+        if (b.w && !b.w.retal) {
+          b.offUntil = Math.max(b.offUntil, until);
+          b.ramp = 0;
+        }
+        bt.hit(b, 400, null, 'spell');
+      }
+      for (const d of bt.dfn) if (d.alive && Math.hypot(d.x - u.x, d.y - u.y) <= 8) {
+        d.stunUntil = Math.max(d.stunUntil, until);
+        bt.hurt(d, 400, u);
+      }
+      bt.note('spell', 'Stun Blaster', +u.x.toFixed(1), +u.y.toFixed(1), { r: 8, dur: 7.5, color: 'rgba(120,160,255,0.2)' });
+    },
+  },
+  'Dark Crown': {
+    rate: 1.11,
+    // +10 % damage and hitpoints for each 60 housing space of friends lost, three times at most
+    tick: (bt, u) => {
+      const n = Math.min(3, Math.floor(bt.housingLost / 60));
+      while ((u.crown || 0) < n) {
+        u.crown = (u.crown || 0) + 1;
+        u.dmgMul += 0.1;
+        u.max += u.k.hp * 0.1;
+        u.hp += u.k.hp * 0.1;
+      }
+    },
+  },
+  'Dark Orb': {
+    // a crystal flies the way he faces: 200 damage and half speed for 18 s to defences and defenders
+    use: (bt, u) => {
+      const [ux, uy] = facing(u);
+      const until = bt.t + 18;
+      alongLine(
+        bt, u.x, u.y, ux, uy, 22, 5,
+        (b) => {
+          if (!b.isDef) return;
+          b.slowUntil = until;
+          b.slowF = 0.5;
+          bt.hit(b, 200, null, 'spell');
+        },
+        (d) => {
+          d.slowUntil = until;
+          d.slowF = 0.5;
+          d.slowAtk = 0.5;
+          bt.hurt(d, 200, u);
+        },
+      );
+      bt.note('line', 'Dark Orb', +u.x.toFixed(1), +u.y.toFixed(1), { ux, uy, len: 22, w: 5 });
+    },
+  },
+  'Spiky Ball': {
+    // bounces between buildings: 3250 damage to each of eight, never the same one twice
+    use: (bt, u) => {
+      const seen = new Set();
+      let x = u.x;
+      let y = u.y;
+      for (let i = 0; i < 8; i++) {
+        let best = null;
+        let bd = A.spikyBallReach;
+        for (const b of bt.B) {
+          if (!b.alive || b.hidden || seen.has(b) || bt.t < b.hideUntil) continue;
+          const d = rectDist(x, y, b);
+          if (d < bd) {
+            bd = d;
+            best = b;
+          }
+        }
+        if (!best) break;
+        seen.add(best);
+        const b = best;
+        bt.later(0.3 + i * 0.25, () => bt.hit(b, 3250, null, 'spell'));
+        x = b.cx;
+        y = b.cy;
+      }
+    },
+  },
+  'Snake Bracelet': {
+    rate: 1.1,
+    // a Snake for every 300 damage he takes, 54 at most
+    onHurt: (bt, u, dmg) => {
+      u.bitten = (u.bitten || 0) + dmg;
+      while (u.bitten >= 300 && (u.snakes || 0) < 54) {
+        u.bitten -= 300;
+        u.snakes = (u.snakes || 0) + 1;
+        bt.spawn(snake(), u.x + (bt.rng.float() - 0.5) * 2, u.y + (bt.rng.float() - 0.5) * 2, 0);
+      }
+    },
+  },
+};
+
+// Press the hero's ability button: health recovery plus every active piece equipped.
+export function useAbility(bt, u) {
+  if (u.used || !u.alive) return false;
+  u.used = true;
+  if (!u.reviving) u.hp = Math.min(u.max, Math.max(1, u.hp) + u.k.heal);
+  for (const g of u.k.gear) if (g.use) g.use(bt, u);
+  bt.note('ability', u.k.name, +u.x.toFixed(1), +u.y.toFixed(1));
+  return true;
+}
+
+// A hero about to fall: the ability fires by itself if unused; a Phoenix buys 8.5 more seconds.
+function heroCheat(bt, u) {
+  if (u.final) return false;
+  if (!u.used) {
+    u.hp = 0;
+    useAbility(bt, u);
+    return true;
+  }
+  const pet = u.pet;
+  if (pet && pet.k.egg && !u.reviving && !u.revived) {
+    u.reviving = true;
+    u.revived = true;
+    u.hp = 1;
+    u.invulnUntil = bt.t + 8.5;
+    pet.hatched = true;
+    bt.later(8.5, () => {
+      u.final = true;
+      u.invulnUntil = 0;
+      bt.kill(u);
+    });
+    return true;
+  }
+  return false;
+}
+
+const HERO_SHAPE = {
+  'Grand Warden': { ai: 'warden', weight: 0, follow: 3.5, fight: true },
+  'Archer Queen': { fight: true },
+  'Barbarian King': { fight: true },
+  'Minion Prince': { fight: true },
+  'Dragon Duke': { fight: true },
+  'Royal Champion': { fight: true, jump: true, prefer: ['def', 'any'] },
+};
+
+// spec: { hero, gear: [name, name], pet, air } - `air` puts the Warden in the air.
+export function heroKind(spec, league = 'legend1') {
+  const key = `hero|${spec.hero}|${spec.gear.join('+')}|${spec.pet || ''}|${spec.air ? 1 : 0}|${league}`;
+  return customKind(key, () => {
+    const rec = HERO.get(spec.hero);
+    const L = at(rec);
+    const m = (LEAGUES[league] || LEAGUES.none).ah;
+    let hp = L.hitpoints;
+    let dps = L.dps;
+    let heal = BASE_HEAL[spec.hero] || 0;
+    let rate = 1;
+    const gear = [];
+    for (const name of spec.gear) {
+      const e = at(EQUIP.get(name));
+      hp += e.hitpoints || 0;
+      dps += e.dps || 0;
+      heal += e.heal_on_activation || 0;
+      const g = GEAR[name];
+      if (!g) throw new Error(`No model for equipment: ${name}`);
+      gear.push(g);
+      if (g.rate) rate *= g.rate;
+    }
+    const cd = rec.attack_speed / 1000 / rate;
+    const each = (f) => gear.filter((g) => g[f]).map((g) => g[f]);
+    const ticks = each('tick');
+    const hits = each('onHit');
+    const hurts = each('onHurt');
+    const inits = each('init');
+    const pct = each('pctHit')[0];
+    const isWarden = spec.hero === 'Grand Warden';
+    const duke = spec.hero === 'Dragon Duke';
+    return {
+      name: rec.name.replace('Barbarian ', '').replace('Archer ', '').replace('Grand ', '').replace('Minion ', '').replace('Dragon ', '').replace('Royal ', ''),
+      hp: hp * m, dps: dps * m, dmg: dps * m * (rec.attack_speed / 1000), cd, range: rec.attack_range / 100, speed: rec.movement_speed / 100,
+      fly: isWarden ? !!spec.air : !!rec.is_flying, jump: isWarden && !spec.air, air: !!rec.is_air_targeting, ground: !!rec.is_ground_targeting,
+      hero: true, housing: 25, weight: 21, draw: 1.4, heal, gear, petName: spec.pet || null, cheatDeath: heroCheat, pctHit: pct,
+      ...HERO_SHAPE[spec.hero],
+      onSpawn: (bt, u) => {
+        u.bt = bt;
+        for (const f of inits) f(bt, u);
+        if (spec.pet) {
+          u.pet = bt.spawn(PETS[spec.pet](), u.x + 0.6, u.y + 0.6, 0, { owner: u });
+          if (u.pet.k.egg) u.pet.awayUntil = Infinity; // the egg cannot be touched until it hatches
+        }
+      },
+      onHurt: hurts.length ? (bt, u, dmg) => hurts.forEach((f) => f(bt, u, dmg)) : undefined,
+      onHit: hits.length ? (bt, u, tg, tt, dmg) => hits.forEach((f) => f(bt, u, tg, tt, dmg)) : undefined,
+      tick: (bt, u) => {
+        for (const f of ticks) f(bt, u);
+        if (u.regen && u.hp < u.max && !u.reviving) u.hp = Math.min(u.max, u.hp + u.regen * DT);
+        if (duke && bt.tick % 5 === 0) {
+          // Royal Rampage: double damage and half again the attack rate with no other air unit near
+          let alone = true;
+          for (const a of bt.att) {
+            if (!a.alive || a === u || a === u.pet || !a.fly) continue;
+            const dx = a.x - u.x;
+            const dy = a.y - u.y;
+            if (dx * dx + dy * dy <= 36) {
+              alone = false;
+              break;
+            }
+          }
+          u.dmgMul = alone ? 2 : 1;
+          u.rateMul = alone ? 1.5 : 1;
+        }
+        const pet = u.pet;
+        if (pet && pet.hatched && pet.awayUntil === Infinity) {
+          pet.awayUntil = 0;
+          pet.invulnUntil = bt.t + 8.5;
+        }
+      },
+    };
+  });
+}
+
+// ---------------------------------------------------------------- spells
+const zoneNote = { rage: 'rgba(200,80,255,0.18)', haste: 'rgba(255,120,200,0.16)', poison: 'rgba(255,140,40,0.2)', invis: 'rgba(230,230,255,0.22)', freeze: 'rgba(120,200,255,0.22)', quake: 'rgba(190,150,90,0.25)', over: 'rgba(70,170,80,0.28)', totem: 'rgba(240,220,160,0.2)' };
+
+export const SPELLS = {
+  quake: {
+    name: 'Earthquake', r: 4.7, dur: 1, color: zoneNote.quake,
+    cast: (bt, s, x, y) => {
+      quake(bt, x, y, 4.7, 0.29);
+      bt.splash(x, y, 4.7, 0, 1, false, true, null, (d) => {
+        const n = (d.quakes = (d.quakes || 0) + 1);
+        bt.hurt(d, (d.max * 0.145) / (2 * n - 1), null);
+      });
+    },
+  },
+  freeze: { name: 'Freeze', r: 3.5, dur: 6, color: zoneNote.freeze, cast: (bt, s, x, y) => freezeAround(bt, x, y, 3.5, 6, 0, true) },
+  totem: {
+    name: 'Totem', r: 5, dur: 1.5, color: zoneNote.totem,
+    cast: (bt, s, x, y) => {
+      const until = bt.t + A.totemStun;
+      for (const b of bt.B) {
+        if (b.alive && b.w && !b.w.retal && !b.hidden && rectDist(x, y, b) <= 5) {
+          b.offUntil = Math.max(b.offUntil, until);
+          b.tgt = null;
+        }
+      }
+      for (const d of bt.dfn) if (d.alive && Math.hypot(d.x - x, d.y - y) <= 5) {
+        d.stunUntil = Math.max(d.stunUntil, until);
+        d.tgt = null;
+      }
+      return bt.spawn(totemKind(), x, y, 0);
+    },
+  },
+  poison: {
+    name: 'Poison', r: 4, dur: 16, color: zoneNote.poison,
+    cast: (bt, s, x, y) => addZone(bt, { kind: 'poison', side: 0, x, y, r: 4, t1: bt.t + 16, dps: 400, ramp: A.poisonRamp, slowMove: 0.53, slowAtk: 0.75, src: { name: 'Poison Spell' }, kills: true }),
+  },
+  overgrowth: {
+    name: 'Overgrowth', r: 6, dur: 26, color: zoneNote.over,
+    cast: (bt, s, x, y) => addZone(bt, { kind: 'overgrow', x, y, r: 6, t1: bt.t + 26, held: bt.B.filter((b) => b.alive && rectDist(x, y, b) <= 6) }),
+  },
+  haste: { name: 'Haste', r: 5, dur: 30, color: zoneNote.haste, cast: (bt, s, x, y) => addZone(bt, { kind: 'haste', x, y, r: 5, t1: bt.t + 30, spd: 7.5, linger: 1, heroShare: 0.5 }) },
+  rage: { name: 'Rage', r: 5, dur: 18, color: zoneNote.rage, cast: (bt, s, x, y) => addZone(bt, { kind: 'rage', x, y, r: 5, t1: bt.t + 18, dmg: 2.9, spd: 4, linger: 1, heroShare: 0.5 }) },
+  invis: { name: 'Invisibility', r: 4, dur: 4.25, color: zoneNote.invis, cast: (bt, s, x, y) => addZone(bt, { kind: 'invis', x, y, r: 4, t1: bt.t + 4.25 }) },
+};

@@ -1,0 +1,188 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { construct } from '../js/generate.js';
+import { buildBase, attack, simulate, stress, trophies, ARMY_LIST, DEFAULT_CFG } from '../js/sim/index.js';
+import { Battle } from '../js/sim/battle.js';
+import { castSpell } from '../js/sim/spells.js';
+import { troop, heroKind, useAbility, SPELLS } from '../js/sim/roster.js';
+import { ARMIES } from '../js/sim/armies.js';
+
+const MAP = 44;
+const wallRing = (x0, y0, x1, y1) => {
+  const w = [];
+  for (let x = x0; x <= x1; x++) w.push(y0 * MAP + x, y1 * MAP + x);
+  for (let y = y0 + 1; y < y1; y++) w.push(y * MAP + x0, y * MAP + x1);
+  return w;
+};
+// run a battle with a hand-written plan: actions = [[time, fn(bt)]]
+function play(layout, actions, opts = {}) {
+  const base = buildBase(layout, { cfg: { guardian: '', heroes: '', cc: 'empty', ...opts.cfg } });
+  const bt = new Battle(base, { seed: 5, record: true, time: opts.time });
+  const todo = actions.map(([t, fn]) => ({ t, fn }));
+  const r = bt.run({
+    tick(b) {
+      for (const a of todo) if (!a.done && b.t >= a.t) {
+        a.done = true;
+        a.fn(b);
+      }
+      b.pending = todo.filter((a) => !a.done).length;
+    },
+  });
+  return { bt, r };
+}
+
+test('trophy formula', () => {
+  assert.equal(trophies(3, 100), 40);
+  assert.equal(trophies(2, 50), 16);
+  assert.equal(trophies(2, 99), 32);
+  assert.equal(trophies(1, 1), 5);
+  assert.equal(trophies(1, 95), 15);
+  assert.equal(trophies(0, 49), 4);
+  assert.equal(trophies(0, 0), 0);
+});
+
+test('a generated base becomes a full simulator base with the owner\'s levels', () => {
+  const layout = construct(3, 'fortress');
+  const base = buildBase(layout);
+  assert.equal(base.buildings.length, 97);
+  assert.equal(base.traps.length, 49);
+  assert.equal(base.defenders.length, 5); // four heroes and the Guardian
+  const hp = [...base.wallHp].filter((h) => h > 0);
+  assert.equal(hp.length, layout.walls.length);
+  assert.ok(hp.every((h) => h === 14000 || h === 15000));
+  const inferno = base.buildings.find((b) => b.t === 'inferno');
+  assert.equal(inferno.w.kind, 'multi');
+  assert.ok(Math.abs(inferno.w.dps / 1.25 - 155) < 40, 'multi Inferno damage near the table value');
+  const single = buildBase(layout, { cfg: { inferno: 'single' } }).buildings.find((b) => b.t === 'inferno');
+  assert.equal(single.w.kind, 'beam');
+  assert.ok(single.w.ramp[4] > single.w.ramp[1] * 15);
+  // the league modifier scales defence damage
+  const plain = buildBase(layout, { cfg: { league: 'none' } }).buildings.find((b) => b.t === 'inferno');
+  assert.ok(Math.abs(inferno.w.dps / plain.w.dps - 1.25) < 1e-6);
+});
+
+test('battles are deterministic for a seed and differ between seeds', () => {
+  const base = buildBase(construct(3, 'fortress'));
+  const a = attack(base, { army: 'lalo', angle: 1, seed: 11 });
+  const b = attack(base, { army: 'lalo', angle: 1, seed: 11 });
+  assert.deepEqual([a.stars, a.pct, a.time], [b.stars, b.pct, b.time]);
+  assert.ok(a.pct > 20 && a.pct <= 100);
+  assert.equal(a.trophies, trophies(a.stars, a.pct));
+  const seeds = new Set([1, 2, 3, 4, 5].map((s) => attack(base, { army: 'bowlers', angle: 2, seed: s }).time));
+  assert.ok(seeds.size > 1);
+});
+
+test('both armies do real damage to a generated base', () => {
+  const base = buildBase(construct(8, 'ring'));
+  for (const army of ARMY_LIST) {
+    const r = attack(base, { army: army.id, angle: 0.4, seed: 2, record: true });
+    assert.ok(r.pct >= 40, `${army.id} only reached ${r.pct}%`);
+    assert.ok(r.replay.frames.length > 50);
+    assert.ok(r.replay.kinds.some((k) => k.hero && !k.side));
+  }
+});
+
+test('an air-only defence cannot touch ground troops, and a ground-only one cannot touch air', () => {
+  const layout = { items: [{ t: 'th', x: 20, y: 20 }, { t: 'ad', x: 10, y: 10 }, { t: 'mortar', x: 30, y: 30 }], walls: [] };
+  const giants = play(layout, [[0, (b) => b.deploy(troop('Giant'), 8, 8, 3)]], { cfg: { hall: 'wizard' }, time: 40 });
+  assert.equal(giants.bt.stats.dmgBy['Air Defense'], undefined);
+  assert.ok(!giants.bt.B.find((b) => b.t === 'ad').alive);
+  const loons = play(layout, [[0, (b) => b.deploy(troop('Balloon'), 34, 34, 4)]], { time: 30 });
+  assert.equal(loons.bt.stats.dmgBy.Mortar, undefined);
+  assert.ok(!loons.bt.B.find((b) => b.t === 'mortar').alive);
+});
+
+test('Balloons go for defences first', () => {
+  const layout = { items: [{ t: 'th', x: 20, y: 20 }, { t: 'gstor', x: 8, y: 8 }, { t: 'mortar', x: 14, y: 14 }], walls: [] };
+  const { bt } = play(layout, [[0, (b) => b.deploy(troop('Balloon'), 5, 5, 4)]], { time: 12, cfg: { hall: 'barb' } });
+  assert.ok(!bt.B.find((b) => b.t === 'mortar').alive);
+  assert.ok(bt.B.find((b) => b.t === 'gstor').alive);
+});
+
+test('ground troops break a wall to reach an enclosed building; Wall Breakers open it at once', () => {
+  const items = [{ t: 'th', x: 39, y: 39 }, { t: 'gstor', x: 20, y: 20 }];
+  const layout = { items, walls: wallRing(18, 18, 24, 24) };
+  const slow = play(layout, [[0, (b) => b.deploy(troop('Barbarian'), 12, 22, 10)]], { time: 60 });
+  const first = slow.r.replay.events.find((e) => e.type === 'wall');
+  assert.ok(first, 'a wall falls');
+  assert.ok(first.t > 5, 'ten Barbarians need a while for a 14,000 hp wall');
+  const fast = play(layout, [[0, (b) => b.deploy(troop('Super Wall Breaker'), 12, 22, 1)]], { time: 10 });
+  const hole = fast.r.replay.events.find((e) => e.type === 'wall');
+  assert.ok(hole && hole.t < 4);
+});
+
+test('Earthquakes: three leave a building at 55.5 %, four level walls', () => {
+  const layout = { items: [{ t: 'th', x: 20, y: 20 }, { t: 'xbow', x: 10, y: 10 }, { t: 'gstor', x: 13, y: 10 }], walls: [5 * MAP + 9, 5 * MAP + 10, 5 * MAP + 11] };
+  const quakes = (n) => Array.from({ length: n }, (_, i) => [i * 0.2, (b) => castSpell(b, SPELLS.quake, 11.5, 9)]);
+  const three = play(layout, quakes(3), { time: 2 });
+  const xb = three.bt.B.find((b) => b.t === 'xbow');
+  assert.ok(Math.abs(xb.hp / xb.max - (1 - 0.29 * (1 + 1 / 3 + 1 / 5))) < 1e-3);
+  const st = three.bt.B.find((b) => b.t === 'gstor');
+  assert.equal(st.hp, st.max, 'storages ignore Earthquake');
+  assert.ok(three.bt.wallHp[5 * MAP + 10] > 0);
+  const four = play(layout, quakes(4), { time: 2 });
+  assert.equal(four.bt.wallHp[5 * MAP + 10], 0);
+});
+
+test('Freeze silences a defence for six seconds; Overgrowth also shields it', () => {
+  const layout = { items: [{ t: 'th', x: 30, y: 30 }, { t: 'xbow', x: 10, y: 10 }], walls: [] };
+  const run = (spell) => play(layout, [[0, (b) => castSpell(b, SPELLS[spell], 11.5, 11.5)], [0.1, (b) => b.deploy(troop('Giant'), 6, 11, 1)]], { time: 5 });
+  const frozen = run('freeze');
+  assert.equal(frozen.bt.stats.dmgBy['X-Bow'], undefined);
+  assert.ok(frozen.bt.B.find((b) => b.t === 'xbow').hp < 5000, 'a frozen building can still be hit');
+  const grown = run('overgrowth');
+  const xb = grown.bt.B.find((b) => b.t === 'xbow');
+  assert.equal(grown.bt.stats.dmgBy['X-Bow'], undefined);
+  assert.equal(xb.hp, xb.max);
+});
+
+test('single Inferno ramps up; Spiky Tower hits back; Monolith scales with hitpoints', () => {
+  const one = (t, cfg) => ({ items: [{ t: 'th', x: 34, y: 34 }, { t, x: 10, y: 10 }], walls: [] , cfg });
+  const lone = play(one('inferno'), [[0, (b) => b.deploy(troop('Giant'), 4, 11, 1)]], { time: 9, cfg: { inferno: 'single', league: 'none' } });
+  // 155 for 1.5 s, 330 until 5.25 s, then 3300: a 3200 hp Giant dies in about six seconds
+  assert.ok(lone.bt.att.length === 0 && lone.r.time < 8.5 && lone.r.time > 4);
+  const spiky = play(one('spiky'), [[0, (b) => b.deploy(troop('Giant'), 8, 11, 1)]], { time: 30, cfg: { league: 'none' } });
+  assert.ok(spiky.bt.stats.dmgBy['Spiky Tower'] > 0);
+  const mono = play(one('mono'), [[0, (b) => b.deploy(troop('Ice Golem'), 4, 11, 1)]], { time: 3, cfg: { league: 'none' } });
+  const golem = mono.bt.att[0];
+  const hits = mono.bt.stats.dmgBy.Monolith / (337.5 + golem.max * 0.15);
+  assert.ok(hits >= 1 && Math.abs(hits - Math.round(hits)) < 1e-6, 'each Monolith hit is 337.5 plus 15 % of the target\'s hitpoints');
+});
+
+test('hero abilities: Giant Arrow kills Air Defenses on its line; a falling hero fires the ability by itself', () => {
+  const layout = { items: [{ t: 'th', x: 30, y: 20 }, { t: 'gmine', x: 8, y: 20 }, { t: 'ad', x: 14, y: 20 }, { t: 'ad', x: 20, y: 20 }, { t: 'ad', x: 20, y: 30 }], walls: [] };
+  const { bt } = play(layout, [[0, (b) => {
+    const [q] = b.deploy(heroKind(ARMIES.lalo.heroes.queen), 3, 21.5, 1);
+    q.aim = [1, 0];
+    useAbility(b, q);
+  }]], { time: 1 });
+  const ads = bt.B.filter((b) => b.t === 'ad');
+  assert.deepEqual(ads.map((b) => b.alive), [false, false, true]);
+  assert.ok(bt.att.some((u) => u.k.name === 'Giant Giant'));
+  const auto = play({ items: [{ t: 'th', x: 34, y: 34 }, { t: 'inferno', x: 10, y: 10 }], walls: [] }, [[0, (b) => b.deploy(heroKind(ARMIES.lalo.heroes.warden), 6, 11, 1)]], { time: 20, cfg: { inferno: 'single' } });
+  assert.ok(auto.r.replay.events.some((e) => e.type === 'ability' && e.a === 'Eternal Tome'));
+});
+
+test('traps: Seeking Air Mines ignore small troops, Spring Traps throw light ones', () => {
+  const layout = { items: [{ t: 'th', x: 30, y: 30 }, { t: 'sam', x: 10, y: 10 }, { t: 'spring', x: 20, y: 30 }], walls: [] };
+  const minions = play(layout, [[0, (b) => b.deploy(troop('Minion'), 10, 10, 3)]], { time: 3, cfg: { hall: 'barb' } });
+  assert.equal(minions.bt.stats.trapHits, 0);
+  const loon = play(layout, [[0, (b) => b.deploy(troop('Dragon'), 10, 10, 1)]], { time: 3, cfg: { hall: 'barb' } });
+  assert.equal(loon.bt.stats.trapHits, 1);
+  const barbs = play(layout, [[0, (b) => b.deploy(troop('Barbarian'), 20.5, 30.5, 4)]], { time: 3, cfg: { hall: 'archer' } });
+  assert.ok(barbs.bt.stats.killsBy['Spring Trap'] >= 1);
+});
+
+test('stress test reports every army with sane numbers', () => {
+  const r = stress(construct(4, 'offset'), { perArmy: 4 });
+  assert.equal(r.n, 4 * ARMY_LIST.length);
+  for (const row of r.rows) {
+    assert.ok(row.stars >= 0 && row.stars <= 3 && row.pct > 0 && row.pct <= 100);
+    assert.ok(row.legend.stars > 1.5 && row.share > 0.1);
+    assert.ok(row.worst && row.weakSide >= row.trophies - 1e-9);
+  }
+  assert.ok(r.overall.trophies > 0 && r.overall.trophies <= 40);
+  assert.ok(DEFAULT_CFG.league === 'legend1');
+  const one = simulate(construct(4, 'offset'), { army: 'lalo', seed: 9 });
+  assert.ok(one.trophies >= 0);
+});

@@ -1,6 +1,7 @@
 // Runs generation and refinement off the main thread.
 import { generateOne, refine } from './generate.js';
 import { analyze } from './analyze.js';
+import { simulate, stress } from './sim/index.js';
 
 function summary(layout) {
   const a = analyze(layout);
@@ -16,6 +17,11 @@ self.onmessage = (e) => {
   const m = e.data;
   const progress = (p, score) => self.postMessage({ type: 'progress', id: m.id, p, score });
   try {
+    if (m.type === 'sim' || m.type === 'stress') {
+      const result = m.type === 'sim' ? simulate(m.layout, m.o) : stress(m.layout, m.o, (p) => progress(p));
+      self.postMessage({ type: 'done', id: m.id, result });
+      return;
+    }
     let layout = null;
     if (m.type === 'gen') layout = generateOne(m.seed, m.style, m.opts, progress);
     else if (m.type === 'refine') layout = refine(m.layout, m.seed, m.iters, progress);

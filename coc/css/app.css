@@ -121,3 +121,11 @@ details li { margin-bottom: 4px; }
 .shot[hidden] { display: none; }
 .shot img { max-width: 100%; max-height: 80%; border-radius: 8px; }
 .toast { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #000; border: 1px solid var(--line); padding: 7px 14px; border-radius: 16px; font-size: 12.5px; z-index: 9; max-width: 92vw; }
+
+/* simulator tab */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--ink2); margin: 6px 0; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+.cfg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; }
+.cfg label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--mute); }
+.cfg select, #simarmy, #simside { height: 30px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel2); padding: 0 6px; min-width: 0; }
+#simt { accent-color: var(--accent); margin: 2px 0 4px; }

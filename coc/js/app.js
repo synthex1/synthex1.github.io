@@ -4,6 +4,8 @@ import { DATA_NOTES } from './data.js';
 import { analyze, WEIGHTS } from './analyze.js';
 import { STYLES } from './generate.js';
 import { View, draw, thumbnail, colorOf, sideName, FAMILY_LABELS, familyColor } from './render.js';
+import { drawReplay, replayLength, replayLegend } from './simview.js';
+import { ARMY_LIST, CFG_CHOICES, DEFAULT_CFG } from './sim/index.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,6 +32,7 @@ const S = {
   saved: [],
   insightOn: -1,
   refining: false,
+  sim: { army: ARMY_LIST[0].id, side: 'auto', cfg: { ...DEFAULT_CFG }, busy: false, result: null, t: 0, playing: false, speed: 4, stress: null, progress: 0 },
 };
 S.layout = S.board.toLayout();
 
@@ -44,6 +47,7 @@ function persist() {
       saved: S.saved,
       build: { done: [...S.build.done], current: S.build.current },
       iso: S.view.iso,
+      simcfg: S.sim.cfg,
     }));
   } catch { /* storage full or blocked: keep working in memory */ }
 }
@@ -54,6 +58,7 @@ function restore() {
   if (data) {
     S.saved = Array.isArray(data.saved) ? data.saved : [];
     S.view.iso = !!data.iso;
+    if (data.simcfg) Object.assign(S.sim.cfg, data.simcfg);
     if (data.build) { S.build.done = new Set(data.build.done || []); S.build.current = data.build.current || null; }
   }
   let layout = null;
@@ -139,6 +144,8 @@ function requestDraw() {
       selected: S.sel, highlight: S.highlight, ghost: S.ghost,
       build: S.tab === 'build' ? S.build : null,
     });
+    const R = S.sim.result;
+    if (S.tab === 'sim' && R?.replay) drawReplay(ctx, S.view, R.layout, R.replay, S.sim.t, { dpr: DPR });
   });
 }
 const scoreClass = (v) => (v >= 68 ? 'g' : v >= 55 ? 'w' : 'b');
@@ -430,7 +437,7 @@ async function refineCurrent(iters) {
 function renderTab() {
   const el = $('#body');
   const keep = el.scrollTop;
-  ({ gen: tabGen, edit: tabEdit, an: tabAnalyze, build: tabBuild, saved: tabSaved })[S.tab](el);
+  ({ gen: tabGen, edit: tabEdit, an: tabAnalyze, sim: tabSim, build: tabBuild, saved: tabSaved })[S.tab](el);
   el.scrollTop = keep;
 }
 
@@ -584,6 +591,133 @@ function tabAnalyze(el) {
     }
     const ref = e.target.closest('[data-ref]');
     if (ref) refineCurrent(+ref.dataset.ref);
+  };
+}
+
+// ------------------------------------------------------------------ simulator tab
+const SIDES = [['auto', 'Strongest side'], ['0', 'Right'], ['1.5708', 'Bottom'], ['3.1416', 'Left'], ['4.7124', 'Top'],
+  ['0.7854', 'Bottom right'], ['2.3562', 'Bottom left'], ['3.927', 'Top left'], ['5.4978', 'Top right']];
+const fmtTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+let simRaf = 0, simLast = 0;
+function simLoop(now) {
+  simRaf = 0;
+  const M = S.sim, R = M.result;
+  if (!M.playing || !R?.replay || S.tab !== 'sim') { M.playing = false; return; }
+  const len = replayLength(R.replay);
+  M.t = Math.min(len, M.t + ((now - simLast) / 1000) * M.speed);
+  simLast = now;
+  if (M.t >= len) M.playing = false;
+  syncSimClock();
+  requestDraw();
+  if (M.playing) simRaf = requestAnimationFrame(simLoop);
+  else renderTab();
+}
+function simPlay(on) {
+  const M = S.sim;
+  M.playing = on;
+  if (on) {
+    if (M.result?.replay && M.t >= replayLength(M.result.replay) - 0.05) M.t = 0;
+    simLast = performance.now();
+    if (!simRaf) simRaf = requestAnimationFrame(simLoop);
+  }
+}
+function syncSimClock() {
+  const M = S.sim, R = M.result;
+  const sl = $('#simt'), lab = $('#simclock');
+  if (!R?.replay || !sl) return;
+  sl.value = M.t;
+  const fr = R.replay.frames[Math.min(R.replay.frames.length - 1, Math.round(M.t / 0.2))];
+  if (lab && fr) lab.textContent = `${fmtTime(M.t)}  ${'★'.repeat(fr.stars)}${'☆'.repeat(3 - fr.stars)}  ${fr.pct}%`;
+}
+async function runSim() {
+  const M = S.sim;
+  if (M.busy) return;
+  M.busy = true; M.playing = false; renderTab();
+  const layout = S.board.toLayout();
+  const res = await runJob({ type: 'sim', layout, o: { army: M.army, angle: M.side === 'auto' ? undefined : +M.side, cfg: M.cfg, record: true, seed: 1 + Math.floor(Math.random() * 1e6) } });
+  M.busy = false;
+  if (!res) { toast('The simulation failed'); renderTab(); return; }
+  M.result = { ...res.result, layout };
+  M.t = 0;
+  renderTab(); requestDraw();
+  simPlay(true);
+}
+async function runStress(n) {
+  const M = S.sim;
+  if (M.busy) return;
+  M.busy = true; M.progress = 0; renderTab();
+  const layout = S.board.toLayout();
+  const res = await runJob({ type: 'stress', layout, o: { cfg: M.cfg, perArmy: n } }, (p) => { M.progress = p; const b = $('#simbar'); if (b) b.style.width = `${Math.round(p * 100)}%`; });
+  M.busy = false;
+  if (!res) { toast('The stress test failed'); renderTab(); return; }
+  M.stress = res.result;
+  renderTab();
+}
+async function replayWorst(row) {
+  const M = S.sim;
+  if (M.busy || !row.worst) return;
+  M.busy = true; renderTab();
+  const layout = S.board.toLayout();
+  const res = await runJob({ type: 'sim', layout, o: { army: row.id, angle: row.worst.angle, seed: row.worst.seed, cfg: M.cfg, record: true } });
+  M.busy = false;
+  if (!res) { renderTab(); return; }
+  M.army = row.id;
+  M.result = { ...res.result, layout };
+  M.t = 0;
+  renderTab(); requestDraw();
+  simPlay(true);
+}
+function tabSim(el) {
+  const M = S.sim, R = M.result, T = M.stress;
+  const inv = inventoryStatus(S.layout);
+  if (!S.layout.items.some((it) => it.t === 'th')) { el.innerHTML = '<p class="note">Generate or build a base first. The simulator needs at least a Town Hall.</p>'; el.onclick = el.onchange = el.oninput = null; return; }
+  const sel = (key, opts, cur) => `<select data-cfg="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const len = R?.replay ? replayLength(R.replay) : 0;
+  el.innerHTML = `
+    <div class="row"><span class="lbl">Army</span><select id="simarmy">${ARMY_LIST.map((a) => `<option value="${a.id}" ${M.army === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
+      <select id="simside">${SIDES.map(([v, l]) => `<option value="${v}" ${M.side === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="row"><button class="btn pri" id="simrun" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Running…' : 'Run one attack'}</button>
+      <button class="btn" data-stress="12" ${M.busy ? 'disabled' : ''}>Stress test</button><button class="btn" data-stress="40" ${M.busy ? 'disabled' : ''}>Long</button>
+      <div class="bar" style="flex:1;min-width:50px"><i id="simbar" style="width:${Math.round(M.progress * 100)}%"></i></div></div>
+    ${inv.missing?.length ? `<p class="note">This base is missing ${inv.missing.length} building types; results are for the base as drawn.</p>` : ''}
+    ${R ? `<div class="h">Replay — ${esc(ARMY_LIST.find((a) => a.id === R.army)?.name || R.army)} from the ${sideName(R.angle, S.view.iso)}</div>
+      <div class="big"><b>${'★'.repeat(R.stars)}${'☆'.repeat(3 - R.stars)}</b><span class="note" style="margin:0"><b>${R.pct}%</b> in ${fmtTime(R.time)} · costs you <b>${R.trophies}</b> of 40 trophies · ${R.end}</span></div>
+      <div class="row"><button class="btn sm" id="simplay">${M.playing ? 'Pause' : 'Play'}</button>
+        ${[1, 4, 12].map((v) => `<button class="tog ${M.speed === v ? 'on' : ''}" data-speed="${v}">${v}×</button>`).join('')}
+        <span id="simclock" class="note" style="margin:0;min-width:104px"></span></div>
+      <input id="simt" type="range" min="0" max="${len}" step="0.2" value="${M.t}" style="width:100%">
+      <div class="legend">${replayLegend(R.replay).filter((k) => !k.side).map((k) => `<span><i style="background:${k.color}"></i>${esc(k.name)}</span>`).join('')}<span><i style="background:#ff5a4d"></i>Defenders</span></div>` : ''}
+    ${T ? `<div class="h">Stress test — ${T.n} attacks, ${(T.ms / 1000).toFixed(1)} s</div>
+      <div class="big"><b class="sc ${T.overall.trophies <= 22 ? 'g' : T.overall.trophies <= 28 ? 'w' : 'b'}">${T.overall.trophies.toFixed(1)}</b><span class="note" style="margin:0">trophies lost per defence, weighted by how often each army is used. Legend average is about 28.</span></div>
+      <table class="pt"><tr><th>Army</th><th>Avg</th><th>3★</th><th>Trophies</th><th>Legend real</th></tr>
+      ${T.rows.map((r, i) => `<tr data-worst="${i}"><td>${esc(r.name)}<small>${Math.round(r.share * 100)}% of attacks · tap for the worst hit</small></td>
+        <td>${r.stars.toFixed(2)}★ ${r.pct.toFixed(0)}%</td><td>${Math.round(r.three * 100)}%</td><td>${r.trophies.toFixed(1)}</td>
+        <td>${r.legend.stars.toFixed(2)}★ ${r.legend.pct.toFixed(0)}%<small>${Math.round(r.legend.three * 100)}% 3★</small></td></tr>`).join('')}</table>` : ''}
+    <div class="h">Your defensive settings</div>
+    <div class="cfg">${CFG_CHOICES.map((c) => `<label><span>${esc(c.label)}</span>${sel(c.key, c.options, M.cfg[c.key])}</label>`).join('')}</div>
+    <details><summary>How to read this</summary><ul>
+      <li>Every troop, hero, defence, trap and spell is simulated individually in tenth-of-a-second steps using the game's own stat tables and your exported levels.</li>
+      <li>The attacker follows a scripted plan for that army. Real players vary; the plans are being tuned so that results against known bases match Legend League averages.</li>
+      <li>Still approximate: defending troops walk in straight lines, and several newer abilities use the wiki's description where the game data is silent. See the README for the list.</li>
+    </ul></details>`;
+  syncSimClock();
+  el.onclick = (e) => {
+    if (e.target.closest('#simrun')) { runSim(); return; }
+    const st = e.target.closest('[data-stress]');
+    if (st) { runStress(+st.dataset.stress); return; }
+    if (e.target.closest('#simplay')) { simPlay(!M.playing); renderTab(); return; }
+    const sp = e.target.closest('[data-speed]');
+    if (sp) { M.speed = +sp.dataset.speed; renderTab(); return; }
+    const w = e.target.closest('[data-worst]');
+    if (w && T) replayWorst(T.rows[+w.dataset.worst]);
+  };
+  el.onchange = (e) => {
+    if (e.target.id === 'simarmy') M.army = e.target.value;
+    else if (e.target.id === 'simside') M.side = e.target.value;
+    else if (e.target.dataset.cfg) { M.cfg[e.target.dataset.cfg] = e.target.value; persist(); }
+  };
+  el.oninput = (e) => {
+    if (e.target.id === 'simt') { M.playing = false; M.t = +e.target.value; syncSimClock(); requestDraw(); }
   };
 }
 
