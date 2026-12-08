@@ -34,6 +34,8 @@ Use it to compare bases with each other. Real attack results will differ.
 
 The Attack tab simulates every troop, hero, pet, spell, defence, trap and wall in 0.1 s steps, using the game's stat tables (`data/game.js`), the owner's exported levels (`data/village.js`) and the mechanics notes in `docs/research/`. Two armies are modelled so far, Balloon Squad LaLo and Super Bowler smash, which together make up about 43 % of Legend attacks on Town Hall 19. The attacker follows a scripted plan. Results are not yet calibrated against real Legend outcomes, so read them as a comparison between bases and settings, not as a forecast. `docs/SIMULATOR.md` describes the model and lists what is approximate.
 
+`lab/` checks the simulator's movement and targeting against screen recordings of real attacks, one simple scenario at a time (see `lab/README.md`). The first finding not yet in the simulator: a troop changes target when a Hidden Tesla is revealed.
+
 ## Data
 
 `js/data.js` holds every building's count, size, range and hitpoints, sourced from Supercell's Clash of Titans release notes and the Clash of Clans wiki as of 8 December 2026, assuming everything is built and every merge is done. Several defences have no simple DPS figure and use stand-in numbers; `DATA_NOTES` in that file lists them. The army mix comes from Legend I battle logs for 1–8 December 2026. Both will drift as the game is patched, so update that file after balance changes.
