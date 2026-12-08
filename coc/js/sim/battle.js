@@ -53,6 +53,8 @@ export class Battle {
     this.over = false;
     this.endReason = '';
     this.housingLost = 0;
+    this.rubble = []; // destroyed buildings, for Ruin Witches
+    this.downed = []; // attacking heroes knocked out, for the Revive Spell
     this.stats = { dmgBy: {}, killsBy: {}, trapHits: 0 };
     this.rec = opts.record ? { frames: [], events: [], kinds: [], kindIx: new Map() } : null;
     for (const d of base.defenders) this.spawn(d.k, d.x, d.y, 1, d);
@@ -75,6 +77,7 @@ export class Battle {
       stunUntil: 0, rageUntil: 0, rageMul: 1, rageSpd: 0, hasteUntil: 0, hasteSpd: 0, slowUntil: 0, slowF: 1, slowAtk: 1,
       invisUntil: 0, invulnUntil: 0, ghostUntil: 0, dr: 1, dmgMul: 1, spdMul: 1, hpAura: 0, ramp: 0, lookAt: 0,
       pushUntil: 0, pvx: 0, pvy: 0, born: this.t, hx: x, hy: y, st: null, shield: 0, torchUntil: 0, awayUntil: 0, idleUntil: 0,
+      auraUntil: 0, auraMul: 1,
       ox: (this.rng.float() - 0.5) * 1.2, oy: (this.rng.float() - 0.5) * 1.2,
     };
     if (extra) Object.assign(u, extra, { k });
@@ -111,7 +114,7 @@ export class Battle {
     }
     u.hp -= dmg;
     u.lastHurt = this.t;
-    if (u.k.onHurt) u.k.onHurt(this, u, dmg);
+    if (u.k.onHurt) u.k.onHurt(this, u, dmg, src);
     if (src && u.side === 0) {
       const key = src.name || src.k?.name || 'other';
       this.stats.dmgBy[key] = (this.stats.dmgBy[key] || 0) + dmg;
@@ -133,12 +136,29 @@ export class Battle {
     this.dirty = true;
     if (u.side === 0) {
       this.housingLost += u.k.housing || 0;
+      if (u.k.hero && !u.k.clone) this.downed.push(u);
       if (src) {
         const key = src.name || src.k?.name || 'other';
         this.stats.killsBy[key] = (this.stats.killsBy[key] || 0) + 1;
       }
     }
     onUnitDeath(this, u);
+  }
+
+  // Revive Spell: a knocked-out hero stands up again where it fell with part of its hitpoints.
+  revive(u, frac) {
+    if (u.alive) return;
+    u.alive = true;
+    u.hp = u.max * frac;
+    u.reviving = false;
+    u.invulnUntil = 0;
+    u.stunUntil = 0;
+    u.tgt = null;
+    u.tt = 0;
+    u.atk = false;
+    u.wallT = -1;
+    this.downed = this.downed.filter((d) => d !== u);
+    this.att.push(u);
   }
 
   // ---- buildings
@@ -172,6 +192,7 @@ export class Battle {
       if (b.t === 'th') this.thDown = true;
       this.stars = (this.pct >= 50 ? 1 : 0) + (this.thDown ? 1 : 0) + (this.destroyed === this.total ? 1 : 0);
     }
+    this.rubble.push(b);
     this.note('down', b.i);
     onBuildingDestroyed(this, b, u);
   }
@@ -216,16 +237,25 @@ export class Battle {
   splash(x, y, r, dmg, side, air, ground, src, each) {
     const list = side ? this.dfn : this.att;
     const r2 = r * r;
+    const seen = this.squadN && side === 0 ? new Map() : null;
     for (let i = 0; i < list.length; i++) {
       const u = list[i];
       if (!u.alive || (u.fly ? !air : !ground)) continue;
       const dx = u.x - x;
       const dy = u.y - y;
-      if (dx * dx + dy * dy <= r2) {
-        if (each) each(u);
-        else this.hurt(u, dmg, src);
-      }
+      if (dx * dx + dy * dy > r2 || (seen && u.squad && this.spared(u, seen))) continue;
+      if (each) each(u);
+      else this.hurt(u, dmg, src);
     }
+  }
+
+  // Splash Resistance: one blast harms only so many members of a squad. `seen` counts, per
+  // squad, the members this blast has already harmed; true means this one is spared.
+  spared(u, seen) {
+    const n = seen.get(u.squad) || 0;
+    if (n >= u.k.squadCap) return true;
+    seen.set(u.squad, n + 1);
+    return false;
   }
 
   // Nearest living unit of a side to (x, y) within [rMin, rMax] that the asker can see and hit.
@@ -280,9 +310,10 @@ export class Battle {
   }
 
   damageOf(u) {
-    let m = u.dmgMul;
-    if (this.t < u.rageUntil) m *= u.rageMul;
-    return m;
+    // Rage and the Warden's Rage Gem do not stack: the stronger one applies
+    let r = this.t < u.rageUntil ? u.rageMul : 1;
+    if (this.t < u.auraUntil && u.auraMul > r) r = u.auraMul;
+    return u.dmgMul * r;
   }
 
   moveToward(u, x, y, step) {
@@ -359,7 +390,7 @@ export class Battle {
     else if (!this.att.length && !this.pending && t > 1) {
       // nothing left on the field; spells and delayed damage may still be in flight
       if (!this.ev.length && !this.zones.some((z) => z.kills)) this.end('army dead');
-    } else if (this.tick % 20 === 0 && !this.pending && t > 5 && !this.att.some((u) => !u.k.passive)) {
+    } else if (this.tick % 20 === 0 && !this.pending && t > 5 && !this.att.some((u) => !u.k.passive || u.busy)) {
       this.end('army dead'); // only Healers, Totems and the like are left
     }
   }

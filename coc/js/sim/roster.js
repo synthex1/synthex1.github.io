@@ -87,8 +87,40 @@ const electromite = () =>
     onHit: (bt, u, tg, tt, dmg) => tt === 1 && chainFrom(bt, u, tg.cx, tg.cy, tg, dmg * 0.8, 2, 3, 0.8),
   }));
 
+const ruinKnight = () =>
+  customKind('a-ruinknight', () => ({ name: 'Ruin Knight', hp: 4100, dps: 360, dmg: 360, cd: 1, range: 0.6, speed: 1.75, fly: false, air: false, ground: true, housing: 18, weight: 10, wallMul: 3, fight: true }));
+
+// A temporary boost from the moment of deployment (Super Barbarian's rage, Rocket Balloon's boosters).
+const boosted = (dur, dmg, spd) => (bt, u) => {
+  const m = (u.k.speed + spd) / u.k.speed;
+  u.dmgMul *= dmg;
+  u.spdMul *= m;
+  bt.later(dur, () => {
+    u.dmgMul /= dmg;
+    u.spdMul /= m;
+  });
+};
+
+const BALLOON = { prefer: ['def', 'any'], fight: false, first: A.balloonFirst, splashR: 1.2, splashBuildings: true, deathR: 1.2, halfBoost: true, trapDr: 0.8 };
+
 const TROOP_EXTRA = {
-  Balloon: { prefer: ['def', 'any'], fight: false, first: A.balloonFirst, splashR: 1.2, splashBuildings: true, deathR: 1.2, halfBoost: true, trapDr: 0.8 },
+  Balloon: BALLOON,
+  // boosters: +6.5 tiles/s for the first 4 s
+  'Rocket Balloon': { ...BALLOON, onSpawn: boosted(4, 1, 6.5) },
+  // falls and explodes like a Balloon when shot down
+  'Dragon Rider': { prefer: ['def', 'any'], fight: false, halfBoost: true, deathR: 2 },
+  // rage for the first 8 s: +70 % damage, +2 tiles/s
+  'Super Barbarian': { onSpawn: boosted(8, 1.7, 2) },
+  'Ruin Witch': {
+    ai: 'witch', fight: false, passive: true, knights: 10, weight: 1,
+    onSpawn: (bt, u) => {
+      u.knights = 0;
+      u.vac = 0;
+    },
+    onDeath: (bt, u) => {
+      if (u.rub && !u.rub.rubGone) u.rub.rubTaken = null;
+    },
+  },
   'Ice Hound': {
     prefer: ['ad', 'def', 'any'], fight: false, halfBoost: true, onHit: frostHit,
     onDeath: (bt, u) => {
@@ -171,12 +203,38 @@ const TROOP_EXTRA = {
 
 export function troop(name, level) {
   const k = T(name, TROOP_EXTRA[name], level);
+  if (name === 'Ruin Witch' && !k.knight) k.knight = ruinKnight();
   if (k.bomb && !k.armed) {
     // Wall Breakers: the charge they carry goes off with their hit; killed early, only the death blast does
     k.armed = true;
     k.dmg = k.dps * k.cd + k.deathDmg;
   }
   return k;
+}
+
+// Barch Squad: 15 Barbarians in a line facing the middle of the base, then 15 Archers a tile
+// behind them 0.4 s later. One splash hit harms at most five members of a squad.
+export function barchSquad(bt, x, y) {
+  const squad = (bt.squadN = (bt.squadN || 0) + 1);
+  const barb = troopKind('Barbarian', undefined, { squadCap: 5 }, 'squad');
+  const arch = troopKind('Archer', undefined, { squadCap: 5 }, 'squad');
+  const p = bt.base.legalDrop(x, y);
+  const dx = CENTER - p.x;
+  const dy = CENTER - p.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const fx = dx / d;
+  const fy = dy / d;
+  const out = [];
+  const line = (k, back) => {
+    for (let i = -7; i <= 7; i++) {
+      const q = bt.base.legalDrop(p.x - fy * i * A.squadSpacing - fx * back, p.y + fx * i * A.squadSpacing - fy * back);
+      out.push(bt.spawn(k, q.x, q.y, 0, { squad }));
+    }
+  };
+  line(barb, 0);
+  bt.later(0.4, () => line(arch, 1));
+  bt.deployedHousing = (bt.deployedHousing || 0) + 15;
+  return out;
 }
 
 // Drop what is left of the Clan Castle at a siege machine's position.
@@ -301,6 +359,24 @@ const PETS = {
       },
     }),
   'Poison Lizard': () => P('Poison Lizard', { fight: true, aggro: 6.5, jump: true }),
+  // never fights: heals its hero 75 hp/s, or the most hurt friend near it once the hero is gone
+  Unicorn: () =>
+    P('Unicorn', {
+      passive: true, dps: 0, dmg: 0,
+      tick: (bt, u) => {
+        const h = u.owner;
+        if (h && h.alive) {
+          if (bt.t >= h.awayUntil && Math.hypot(h.x - u.x, h.y - u.y) <= 3.5) bt.heal(h, 75 * DT);
+          return;
+        }
+        let best = null;
+        for (const a of bt.att) {
+          if (!a.alive || a === u || a.k.noHeal || a.hp >= a.max || Math.hypot(a.x - u.x, a.y - u.y) > 2.5) continue;
+          if (!best || a.max - a.hp > best.max - best.hp) best = a;
+        }
+        if (best) bt.heal(best, 75 * DT);
+      },
+    }),
   // hides itself and its hero for 4 s out of every 10
   'Spirit Fox': () =>
     P('Spirit Fox', {
@@ -350,9 +426,162 @@ const totemKind = () =>
     },
   }));
 
+const queenClone = () =>
+  customKind('a-queenclone', () => {
+    const rec = HERO.get('Archer Queen');
+    return {
+      name: 'Queen clone', hp: 3216, dps: 765, dmg: 765 * 0.75, cd: 0.75, range: rec.attack_range / 100, speed: rec.movement_speed / 100,
+      fly: false, air: true, ground: true, hero: true, clone: true, housing: 25, weight: 5, fight: true,
+      tick: (bt, u) => {
+        if (bt.t - u.born >= 30) bt.kill(u);
+      },
+    };
+  });
+
+// Everything hostile inside a cone from the hero: buildings via onBuilding, defenders via onUnit.
+function inCone(bt, u, ux, uy, len, half, onBuilding, onUnit) {
+  const cos = Math.cos(half);
+  for (const b of bt.B) {
+    if (!b.alive) continue;
+    const px = b.cx - u.x;
+    const py = b.cy - u.y;
+    const d = Math.hypot(px, py);
+    if (d > len + b.hr) continue;
+    if (d <= b.hr + 0.5 || (px * ux + py * uy) / d >= cos) onBuilding(b);
+  }
+  for (const e of bt.dfn) {
+    if (!e.alive) continue;
+    const px = e.x - u.x;
+    const py = e.y - u.y;
+    const d = Math.hypot(px, py);
+    if (d <= len && (d < 0.5 || (px * ux + py * uy) / d >= cos)) onUnit(e);
+  }
+}
+
 // Each entry: what the piece does when the ability button is pressed (`use`), every tick
-// (`tick`), per hit (`onHit`, `pctHit`), when hurt (`onHurt`) and at deployment (`init`).
+// (`tick`), per hit (`onHit`, `pctHit`), when hurt (`onHurt`), at deployment (`init`) and when
+// the hero is finally knocked out (`onDeath`).
 const GEAR = {
+  'Healing Tome': {
+    // 150 hp/s for 20 s to friends within 9 tiles of the Warden, heroes included
+    use: (bt, u) => {
+      addZone(bt, { kind: 'heal', follow: u, x: u.x, y: u.y, r: 9, t1: bt.t + 20, hps: 150 });
+      bt.note('ability', 'Healing Tome', +u.x.toFixed(1), +u.y.toFixed(1), { r: 9, dur: 20, color: 'rgba(120,255,160,0.14)', follow: u.id });
+    },
+  },
+  'Rage Gem': {
+    rate: 1.22,
+    // friends within 9 tiles deal +50 % damage (heroes +25 %), up to 260 housing space, biggest first
+    tick: (bt, u) => {
+      if (bt.tick % 5) return;
+      const near = [];
+      for (const a of bt.att) {
+        if (!a.alive || a === u || a.k.siege || a.k.noAura) continue;
+        const dx = a.x - u.x;
+        const dy = a.y - u.y;
+        if (dx * dx + dy * dy <= 81) near.push(a);
+      }
+      const size = (a) => (a.k.hero ? 25 : a.k.housing || 1);
+      near.sort((p, q) => size(q) - size(p));
+      let cap = 260;
+      const until = bt.t + 0.6;
+      for (const a of near) {
+        const h = size(a);
+        if (h > cap) continue;
+        cap -= h;
+        a.auraUntil = until;
+        a.auraMul = a.k.hero ? 1.25 : 1.5;
+      }
+    },
+  },
+  Fireball: {
+    // 4100 damage within 6 tiles of the defence nearest the Warden, however far away
+    use: (bt, u) => {
+      const b = bt.nearestBuilding(u.x, u.y, 'def') || bt.nearestBuilding(u.x, u.y, 'any');
+      const x = b ? b.cx : u.x;
+      const y = b ? b.cy : u.y;
+      bt.later(Math.hypot(x - u.x, y - u.y) / A.projFast, () => {
+        bt.blast(x, y, 6, 4100, null, 0, 'spell');
+        bt.splash(x, y, 6, 4100, 1, true, true, u);
+      });
+      bt.note('spell', 'Fireball', +x.toFixed(1), +y.toFixed(1), { r: 6, dur: 1.2, color: 'rgba(255,120,40,0.3)' });
+    },
+  },
+  'Meteor Staff': {
+    init: (bt, u) => {
+      u.meteorAt = bt.t + 5;
+    },
+    // every 5 s a meteor on the nearest defence, at any distance: 850 damage within 2 tiles
+    tick: (bt, u) => {
+      if (bt.t < u.meteorAt) return;
+      u.meteorAt = bt.t + 5;
+      const b = bt.nearestBuilding(u.x, u.y, 'def') || bt.nearestBuilding(u.x, u.y, 'any');
+      if (!b) return;
+      const x = b.cx;
+      const y = b.cy;
+      bt.later(0.6, () => {
+        bt.blast(x, y, 2, 850, null, 0, 'spell');
+        bt.splash(x, y, 2, 850, 1, true, true, u);
+      });
+    },
+  },
+  'Revenge Deck': {
+    // whatever damages him is hit back for 225 and he heals 60; 0.8 s between counters per attacker
+    onHurt: (bt, u, dmg, src) => {
+      if (!src || !src.alive || src === u || bt.t < (src.revAt || 0)) return;
+      if (src.k && src.side === 1) bt.hurt(src, 225, u);
+      else if (src.cx !== undefined) bt.hit(src, 225, null, 'spell');
+      else return;
+      src.revAt = bt.t + 0.8;
+      bt.heal(u, 60);
+    },
+  },
+  'Fire Heart': {
+    init: (bt, u) => {
+      u.regen = (u.regen || 0) + 140;
+    },
+    // the first time he is finally knocked out: 3000 damage within 4 tiles
+    onDeath: (bt, u) => {
+      if (u.heartDone) return;
+      u.heartDone = true;
+      bt.blast(u.x, u.y, 4, 3000, null, 0, 'spell');
+      bt.splash(u.x, u.y, 4, 3000, 1, true, true, u);
+      bt.note('spell', 'Fire Heart', +u.x.toFixed(1), +u.y.toFixed(1), { r: 4, dur: 1, color: 'rgba(255,120,40,0.3)' });
+    },
+  },
+  'Flame Blower': {
+    // a cone of flame ahead of him: 2500 damage, 12 tiles long, 60 degrees wide
+    use: (bt, u) => {
+      const [ux, uy] = facing(u);
+      inCone(bt, u, ux, uy, 12, Math.PI / 6, (b) => bt.hit(b, 2500, null, 'spell'), (e) => bt.hurt(e, 2500, u));
+      bt.note('line', 'Flame Blower', +u.x.toFixed(1), +u.y.toFixed(1), { ux, uy, len: 12, w: 3 });
+    },
+  },
+  'Earthquake Boots': {
+    // within 8 tiles of the King: every wall falls, buildings (storages too) lose 40 % of their
+    // hitpoints in five jolts, defenders 10 %. Shares the Earthquake Spell's diminishing scale.
+    use: (bt, u) => {
+      const x = u.x;
+      const y = u.y;
+      const list = [];
+      for (const b of bt.B) {
+        if (!b.alive || b.untargetable || rectDist(x, y, b) > 8) continue;
+        const n = (b.quakes = (b.quakes || 0) + 1);
+        list.push([b, (b.max * 0.08) / (2 * n - 1)]);
+      }
+      for (let i = 0; i < 5; i++) bt.later(0.4 * i, () => list.forEach(([b, d]) => bt.hit(b, d, null, 'spell')));
+      bt.blastWalls(x, y, 8, Infinity);
+      bt.splash(x, y, 8, 0, 1, false, true, null, (d) => bt.hurt(d, d.max * 0.1, u));
+      bt.note('spell', 'Earthquake Boots', +x.toFixed(1), +y.toFixed(1), { r: 8, dur: 2, color: 'rgba(190,150,90,0.25)' });
+    },
+  },
+  'Magic Mirror': {
+    // the Queen vanishes for 1 s and two clones fight beside her for 30 s
+    use: (bt, u) => {
+      u.invisUntil = Math.max(u.invisUntil, bt.t + 1);
+      for (let i = 0; i < 2; i++) bt.spawn(queenClone(), u.x + (i ? 0.8 : -0.8), u.y + 0.5, 0);
+    },
+  },
   'Eternal Tome': {
     // Warden and friends within 9 tiles take no damage for 7.2 s (1 s linger outside)
     use: (bt, u) => {
@@ -436,7 +665,7 @@ const GEAR = {
   },
   'Action Figure': {
     init: (bt, u) => {
-      u.regen = 40;
+      u.regen = (u.regen || 0) + 40;
     },
     use: (bt, u) => {
       u.invisUntil = Math.max(u.invisUntil, bt.t + 1);
@@ -650,6 +879,7 @@ export function heroKind(spec, league = 'legend1') {
     const hits = each('onHit');
     const hurts = each('onHurt');
     const inits = each('init');
+    const deaths = each('onDeath');
     const pct = each('pctHit')[0];
     const isWarden = spec.hero === 'Grand Warden';
     const duke = spec.hero === 'Dragon Duke';
@@ -667,7 +897,8 @@ export function heroKind(spec, league = 'legend1') {
           if (u.pet.k.egg) u.pet.awayUntil = Infinity; // the egg cannot be touched until it hatches
         }
       },
-      onHurt: hurts.length ? (bt, u, dmg) => hurts.forEach((f) => f(bt, u, dmg)) : undefined,
+      onHurt: hurts.length ? (bt, u, dmg, src) => hurts.forEach((f) => f(bt, u, dmg, src)) : undefined,
+      onDeath: deaths.length ? (bt, u) => deaths.forEach((f) => f(bt, u)) : undefined,
       onHit: hits.length ? (bt, u, tg, tt, dmg) => hits.forEach((f) => f(bt, u, tg, tt, dmg)) : undefined,
       tick: (bt, u) => {
         for (const f of ticks) f(bt, u);
@@ -739,5 +970,21 @@ export const SPELLS = {
   },
   haste: { name: 'Haste', r: 5, dur: 30, color: zoneNote.haste, cast: (bt, s, x, y) => addZone(bt, { kind: 'haste', x, y, r: 5, t1: bt.t + 30, spd: 7.5, linger: 1, heroShare: 0.5 }) },
   rage: { name: 'Rage', r: 5, dur: 18, color: zoneNote.rage, cast: (bt, s, x, y) => addZone(bt, { kind: 'rage', x, y, r: 5, t1: bt.t + 18, dmg: 2.9, spd: 4, linger: 1, heroShare: 0.5 }) },
+  // the nearest knocked-out hero within 8 tiles stands up again with 80 % of its hitpoints
+  revive: {
+    name: 'Revive', r: 8, dur: 1, color: 'rgba(120,255,160,0.25)',
+    cast: (bt, s, x, y) => {
+      let best = null;
+      let bd = 8;
+      for (const u of bt.downed) {
+        const d = Math.hypot(u.x - x, u.y - y);
+        if (!u.alive && d <= bd) {
+          bd = d;
+          best = u;
+        }
+      }
+      if (best) bt.revive(best, 0.8);
+    },
+  },
   invis: { name: 'Invisibility', r: 4, dur: 4.25, color: zoneNote.invis, cast: (bt, s, x, y) => addZone(bt, { kind: 'invis', x, y, r: 4, t1: bt.t + 4.25 }) },
 };

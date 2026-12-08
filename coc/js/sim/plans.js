@@ -8,7 +8,7 @@
 
 import { rectDist } from './common.js';
 import { castSpell } from './spells.js';
-import { troop, siege, heroKind, useAbility, SPELLS } from './roster.js';
+import { troop, siege, heroKind, useAbility, barchSquad, SPELLS } from './roster.js';
 
 const C = 22;
 
@@ -167,6 +167,32 @@ class Script {
     }
     if (n >= 2) this.cast(bt, 'poison', x / n, y / n);
   }
+  // Opening shared by several armies: three Earthquakes, the Queen's Giant Arrow and the Duke's
+  // Rocket Backpack placed where together they destroy the most valuable defences.
+  opener(bt, A, air) {
+    const opts = openerOptions(bt, air);
+    const op = opts[Math.min(opts.length - 1, Math.floor(this.rng.float() * (1 + this.j * 8)))];
+    if (!op) return null;
+    if (op.e) for (let i = 0; i < 3; i++) this.at(0.2 * i, (b) => castSpell(b, SPELLS.quake, op.e.x + this.wobble(0.8), op.e.y + this.wobble(0.8)));
+    this.at(1.0, (b) => {
+      const [q] = this.drop(b, heroKind(A.heroes.queen), op.q.p);
+      this.queen = q;
+      q.aim = [op.q.ux, op.q.uy];
+      this.at(b.t + 0.6, (b2) => useAbility(b2, q));
+    });
+    this.at(1.4, (b) => {
+      const [d] = this.drop(b, heroKind(A.heroes.duke), op.d.p);
+      this.duke = d;
+      this.at(b.t + 0.6, (b2) => useAbility(b2, d));
+    });
+    return op;
+  }
+  // Revive the first hero to fall.
+  reviveFallen(bt) {
+    if (!this.left.revive) return;
+    const d = bt.downed.find((u) => !u.alive);
+    if (d) this.cast(bt, 'revive', d.x, d.y);
+  }
   // Late drops for buildings left standing far from the army.
   cleanup(bt, kinds) {
     const ctr = centroid(bt.att.filter((u) => !u.k.passive)) || { x: C, y: C };
@@ -178,18 +204,18 @@ class Script {
   }
 }
 
-// ---------------------------------------------------------------- Balloon Squad LaLo
-// Opener: three Earthquakes plus the Queen's Giant Arrow and the Duke's Rocket Backpack, placed
-// where together they destroy the most valuable defences. Then Ice Hound, a line of Balloon
-// Squads with the Warden and Sky Wagon behind, and spells cast as the pack needs them.
-
+// ---------------------------------------------------------------- shared opener search
 const QUAKE3 = 0.29 * (1 + 1 / 3 + 1 / 5);
 
-function openerOptions(bt) {
-  if (bt.base._opener) return bt.base._opener;
+// What a building is worth to an air (or ground) army's opening.
+const worth = (b, air) => (air ? 0.2 + b.thrA / 400 + (b.t === 'ad' ? 2.5 : b.t === 'sweeper' ? 1.5 : b.t === 'cc' ? 2 : 0) : 0.2 + b.thrG / 400 + (b.t === 'cc' ? 2 : b.t === 'th' ? 1 : 0));
+
+function openerOptions(bt, air = true) {
+  const key = air ? '_opener' : '_openerG';
+  if (bt.base[key]) return bt.base[key];
   const B = bt.B;
   const n = B.length;
-  const value = B.map((b) => 0.2 + b.thrA / 400 + (b.t === 'ad' ? 2.5 : b.t === 'sweeper' ? 1.5 : b.t === 'cc' ? 2 : 0));
+  const value = B.map((b) => worth(b, air));
   const lineDamage = (x, y, ux, uy, len, r, dmg, adMul) => {
     const out = new Float32Array(n);
     for (const b of B) {
@@ -252,49 +278,57 @@ function openerOptions(bt) {
     }
   }
   out.sort((a, b) => b.score - a.score);
-  return (bt.base._opener = out.slice(0, 12));
+  return (bt.base[key] = out.slice(0, 12));
 }
 
-class LaLo extends Script {
+// Best centres for Earthquakes meant to weaken ground defences and open walls: up to `n`
+// spots at least `apart` tiles from each other and from the points in `avoid`, chosen among
+// grid points for which `ok(x, y)` holds. wallW weighs wall tiles against defence value.
+function quakeSpots(bt, n, wallW, apart, avoid, ok) {
+  const cands = [];
+  for (let y = 4; y <= 40; y += 2) {
+    for (let x = 4; x <= 40; x += 2) {
+      if (ok && !ok(x, y)) continue;
+      let s = 0;
+      for (const b of bt.B) if (b.alive && !b.noQuake && rectDist(x, y, b) <= 4.7) s += worth(b, false);
+      if (wallW) {
+        let w = 0;
+        for (let ty = y - 5; ty <= y + 4; ty++) {
+          for (let tx = x - 5; tx <= x + 4; tx++) {
+            if (tx < 0 || ty < 0 || tx >= 44 || ty >= 44 || bt.wallHp[ty * 44 + tx] <= 0) continue;
+            if ((tx + 0.5 - x) ** 2 + (ty + 0.5 - y) ** 2 <= 22) w++;
+          }
+        }
+        s += w * wallW;
+      }
+      cands.push({ x, y, s });
+    }
+  }
+  cands.sort((a, b) => b.s - a.s);
+  const out = [];
+  const far = (c, p) => Math.hypot(c.x - p.x, c.y - p.y) >= apart;
+  for (const c of cands) {
+    if (out.length >= n) break;
+    if (out.every((p) => far(c, p)) && avoid.every((p) => far(c, p))) out.push(c);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- air raids
+// Shared by the air armies. Opener: three Earthquakes plus the Queen's Giant Arrow and the
+// Duke's Rocket Backpack. Then the pack flies in on one side with the Warden and Sky Wagon
+// behind it, and spells are cast as the pack needs them. Subclasses give the spells and troops.
+
+class AirRaid extends Script {
   init(bt) {
     this.setup(bt);
     const A = this.o.army;
-    this.left = { freeze: 3, totem: 2, poison: 1, overgrowth: 1, haste: 4 };
-    const opts = openerOptions(bt);
-    const op = opts[Math.min(opts.length - 1, Math.floor(this.rng.float() * (1 + this.j * 8)))];
-    if (op) {
-      if (op.e) for (let i = 0; i < 3; i++) this.at(0.2 * i, (b) => castSpell(b, SPELLS.quake, op.e.x + this.wobble(0.8), op.e.y + this.wobble(0.8)));
-      this.at(1.0, (b) => {
-        const [q] = this.drop(b, heroKind(A.heroes.queen), op.q.p);
-        this.queen = q;
-        q.aim = [op.q.ux, op.q.uy];
-        this.at(b.t + 0.6, (b2) => useAbility(b2, q));
-      });
-      this.at(1.4, (b) => {
-        const [d] = this.drop(b, heroKind(A.heroes.duke), op.d.p);
-        this.at(b.t + 0.6, (b2) => useAbility(b2, d));
-      });
-    }
-    const t0 = 4.5;
-    this.at(t0, (b) => this.drop(b, troop('Ice Hound'), this.side(b, 0)));
-    const width = 11 + this.wobble(3);
-    for (let i = 0; i < 16; i++) {
-      const s = ((i + 0.5) / 16 - 0.5) * 2 * width;
-      this.at(t0 + 1.2 + Math.abs(s) * 0.06, (b) => this.balloons.push(...this.drop(b, troop('Balloon'), this.side(b, s), 4)));
-    }
-    this.balloons = [];
-    this.at(t0 + 1.4, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, -width - 2)));
-    this.at(t0 + 1.5, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, width + 2)));
-    this.at(t0 + 2.6, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, 0, 1)));
-    this.at(t0 + 2.8, (b) => {
-      [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
-    });
-    this.at(t0 + 3.0, (b) => this.drop(b, siege('Sky Wagon'), this.side(b, 1, 2), 1, { cc: [troop('Dragon'), troop('Ice Hound')] }));
-    this.at(t0 + 3.4, (b) => {
-      [this.prince] = this.drop(b, heroKind(A.heroes.prince), this.side(b, -1, 1));
-    });
-    this.at(95, (b) => this.cleanup(b, [...Array(4).fill(troop('Minion')), ...Array(3).fill(troop('Archer'))]));
-    this.t0 = t0;
+    this.left = this.spells();
+    this.pack = [];
+    this.totemGap = 14;
+    this.opener(bt, A, true);
+    this.t0 = 4.5;
+    this.army(bt, A, this.t0);
     this.nextLook = 0;
   }
 
@@ -303,7 +337,7 @@ class LaLo extends Script {
     if (bt.t < this.nextLook) return;
     this.nextLook = bt.t + 0.5;
     const t = bt.t;
-    const pack = centroid(this.balloons);
+    const pack = centroid(this.pack);
     const loss = this.bleeding(bt, pack);
     if (!pack || t < this.t0 + 1.5) return;
 
@@ -326,37 +360,48 @@ class LaLo extends Script {
       else this.left.overgrowth = 0;
     }
 
+    // where the pack is flying
+    let ax = 0;
+    let ay = 0;
+    let m = 0;
+    for (const u of this.pack) {
+      if (u.alive && u.tt === 1 && u.tgt) {
+        ax += u.tgt.cx;
+        ay += u.tgt.cy;
+        m++;
+      }
+    }
+    const fx = m ? ax / m : C;
+    const fy = m ? ay / m : C;
+    const fd = Math.hypot(fx - pack.x, fy - pack.y) || 1;
+    const ahead = (d) => ({ x: pack.x + ((fx - pack.x) / fd) * Math.min(d, fd), y: pack.y + ((fy - pack.y) / fd) * Math.min(d, fd) });
+
     // Haste: keep the pack inside one
     if (this.left.haste && t >= (this.hasteAt || 0)) {
       let inside = 0;
-      for (const u of this.balloons) if (u.alive && t < u.hasteUntil) inside++;
+      for (const u of this.pack) if (u.alive && t < u.hasteUntil) inside++;
       if (inside < pack.n * 0.4) {
-        // ahead of the pack, toward what it is flying at
-        let ax = 0;
-        let ay = 0;
-        let m = 0;
-        for (const u of this.balloons) {
-          if (u.alive && u.tt === 1 && u.tgt) {
-            ax += u.tgt.cx;
-            ay += u.tgt.cy;
-            m++;
-          }
-        }
-        const fx = m ? ax / m : C;
-        const fy = m ? ay / m : C;
-        const d = Math.hypot(fx - pack.x, fy - pack.y) || 1;
-        const lead = Math.min(3.5, d);
-        this.cast(bt, 'haste', pack.x + ((fx - pack.x) / d) * lead, pack.y + ((fy - pack.y) / d) * lead);
+        const p = ahead(3.5);
+        this.cast(bt, 'haste', p.x, p.y);
         this.hasteAt = t + 5;
       }
     }
 
-    // Totem: give the defences ahead something nearer than the Balloons
+    // Rage: once the pack is under heavy fire
+    if (this.left.rage && t > this.t0 + 5) {
+      const hot = this.hotspot(bt, pack, 5, true, 10);
+      if (hot && (hot.score > 2200 || loss > 0.05)) {
+        const p = ahead(2.5);
+        this.cast(bt, 'rage', p.x, p.y);
+      }
+    }
+
+    // Totem: give the defences ahead something nearer than the pack
     if (this.left.totem && t >= (this.totemAt || 0)) {
       const hot = this.hotspot(bt, pack, 5, true, 10);
       if (hot && hot.score > 900) {
         this.cast(bt, 'totem', hot.x, hot.y);
-        this.totemAt = t + 14;
+        this.totemAt = t + this.totemGap;
       }
     }
 
@@ -370,6 +415,7 @@ class LaLo extends Script {
     }
 
     this.poisonDefenders(bt, pack);
+    this.reviveFallen(bt);
 
     const w = this.warden;
     if (w && w.alive && !w.used && (loss > 0.07 || w.hp < w.max * 0.5)) useAbility(bt, w);
@@ -380,18 +426,85 @@ class LaLo extends Script {
   }
 }
 
-// ---------------------------------------------------------------- Super Bowler smash
-// Queen with Healers on one flank and the King on the other clear the outside, then the Super
-// Bowlers go in through the middle behind Super Wall Breakers with the Warden, Duke and Troop
-// Launcher. Rage, Freeze and Invisibility are cast on the pack as it needs them.
+// Balloon Squad LaLo: Ice Hound, a line of Balloon Squads, Inferno Dragons on the flanks.
+class LaLo extends AirRaid {
+  spells() {
+    return { freeze: 3, totem: 2, poison: 1, overgrowth: 1, haste: 4 };
+  }
+
+  army(bt, A, t0) {
+    this.at(t0, (b) => this.drop(b, troop('Ice Hound'), this.side(b, 0)));
+    const width = 11 + this.wobble(3);
+    for (let i = 0; i < 16; i++) {
+      const s = ((i + 0.5) / 16 - 0.5) * 2 * width;
+      this.at(t0 + 1.2 + Math.abs(s) * 0.06, (b) => this.pack.push(...this.drop(b, troop('Balloon'), this.side(b, s), 4)));
+    }
+    this.at(t0 + 1.4, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, -width - 2)));
+    this.at(t0 + 1.5, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, width + 2)));
+    this.at(t0 + 2.6, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, 0, 1)));
+    this.at(t0 + 2.8, (b) => {
+      [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
+    });
+    this.at(t0 + 3.0, (b) => this.drop(b, siege('Sky Wagon'), this.side(b, 1, 2), 1, { cc: [troop('Dragon'), troop('Ice Hound')] }));
+    this.at(t0 + 3.4, (b) => {
+      [this.prince] = this.drop(b, heroKind(A.heroes.prince), this.side(b, -1, 1));
+    });
+    this.at(95, (b) => this.cleanup(b, [...Array(4).fill(troop('Minion')), ...Array(3).fill(troop('Archer'))]));
+  }
+}
+
+// Dragons and Dragon Riders: Ice Hound and Rocket Balloons first, a line of Dragons, the
+// Dragon Riders through the middle behind them.
+class Dragons extends AirRaid {
+  spells() {
+    return { freeze: 2, totem: 4, rage: 1, overgrowth: 1 };
+  }
+
+  army(bt, A, t0) {
+    this.totemGap = 9;
+    this.at(t0, (b) => this.drop(b, troop('Ice Hound'), this.side(b, 0)));
+    this.at(t0 + 0.4, (b) => this.drop(b, troop('Rocket Balloon'), this.side(b, 0), 3));
+    const width = 9 + this.wobble(2);
+    for (let i = 0; i < 8; i++) {
+      const s = ((i + 0.5) / 8 - 0.5) * 2 * width;
+      this.at(t0 + 1.2 + Math.abs(s) * 0.08, (b) => this.pack.push(...this.drop(b, troop('Dragon'), this.side(b, s))));
+    }
+    for (let i = 0; i < 5; i++) this.at(t0 + 2.4 + i * 0.1, (b) => this.pack.push(...this.drop(b, troop('Dragon Rider'), this.side(b, (i - 2) * 1.6, 0.5))));
+    this.at(t0 + 2.8, (b) => {
+      [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
+    });
+    this.at(t0 + 3.0, (b) => this.drop(b, siege('Sky Wagon'), this.side(b, 1, 2), 1, { cc: [troop('Inferno Dragon'), troop('Ice Hound'), troop('Balloon'), troop('Balloon')] }));
+    this.at(t0 + 3.4, (b) => {
+      [this.prince] = this.drop(b, heroKind(A.heroes.prince), this.side(b, -1, 1));
+    });
+    this.at(95, (b) => this.cleanup(b, [troop('Archer'), troop('Archer'), troop('Barbarian')]));
+  }
+}
+
+// ---------------------------------------------------------------- ground smashes
+// Queen with Healers on one flank and the King on the other clear the outside, then the main
+// pack goes in through the middle behind Super Wall Breakers with the Warden, the Duke and a
+// siege machine. Spells are cast on the pack as it needs them. Subclasses give the troops.
 
 class Smash extends Script {
   init(bt) {
     this.setup(bt);
     const A = this.o.army;
-    this.left = { rage: 3, invis: 3, freeze: 2, totem: 1, poison: 1 };
+    this.left = this.spells();
     const flank = 9 + this.wobble(2);
     this.pack = [];
+    this.flanks(bt, A, flank);
+    const t0 = (this.t0 = 11 + this.wobble(3));
+    this.core(bt, A, t0);
+    this.nextLook = 0;
+  }
+
+  // Super Bowlers with a Troop Launcher
+  spells() {
+    return { rage: 3, invis: 3, freeze: 2, totem: 1, poison: 1 };
+  }
+
+  flanks(bt, A, flank) {
     this.at(0, (b) => {
       [this.queen] = this.drop(b, heroKind(A.heroes.queen), this.side(b, flank));
       this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
@@ -402,7 +515,9 @@ class Smash extends Script {
       this.drop(b, troop('Wizard'), this.side(b, -flank + 2, 1), 2);
       this.drop(b, troop('Archer'), this.side(b, -flank - 1, 1), 3);
     });
-    const t0 = (this.t0 = 11 + this.wobble(3));
+  }
+
+  core(bt, A, t0) {
     this.at(t0, (b) => this.drop(b, troop('Super Wall Breaker'), this.side(b, 0), 3));
     this.at(t0 + 0.3, (b) => {
       this.drop(b, troop('Ice Golem'), this.side(b, -2));
@@ -416,11 +531,14 @@ class Smash extends Script {
       this.drop(b, troop('Headhunter'), this.side(b, 1, 1));
       this.drop(b, troop('Apprentice Warden'), this.side(b, 0.5, 1.5));
     });
-    this.at(t0 + 2, (b) => {
+    this.heroes(bt, A, t0 + 2);
+  }
+
+  heroes(bt, A, t) {
+    this.at(t, (b) => {
       [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
       [this.duke] = this.drop(b, heroKind(A.heroes.duke), this.side(b, -1.5, 0.5));
     });
-    this.nextLook = 0;
   }
 
   tick(bt) {
@@ -434,6 +552,7 @@ class Smash extends Script {
     if (q && q.alive && !q.used && (q.hp < q.max * 0.5 || t > this.t0 + 6)) useAbility(bt, q);
     const k = this.king;
     if (k && k.alive && !k.used && (k.hp < k.max * 0.45 || t > this.t0 + 10)) useAbility(bt, k);
+    this.reviveFallen(bt);
     if (!pack || t < this.t0 + 2.5) return;
 
     // where the pack is heading
@@ -461,7 +580,10 @@ class Smash extends Script {
       this.cast(bt, 'rage', p.x, p.y);
       this.rageAt = t + 8;
     }
-    if (this.left.totem && hot && hot.score > 800) this.cast(bt, 'totem', hot.x, hot.y);
+    if (this.left.totem && t >= (this.totemAt || 0) && hot && hot.score > 800) {
+      this.cast(bt, 'totem', hot.x, hot.y);
+      this.totemAt = t + 8;
+    }
     if (this.left.freeze && t >= (this.freezeAt || 0) && hot && (hot.score > 1600 || (loss > 0.05 && hot.score > 700))) {
       this.cast(bt, 'freeze', hot.x, hot.y);
       this.freezeAt = t + 3;
@@ -484,5 +606,140 @@ class Smash extends Script {
   }
 }
 
-export const PLANS = { lalo: LaLo, smash: Smash };
+// Super Bowlers with a Sky Wagon: more Bowlers, a Ruin Witch behind them, Revive for a hero.
+class BowlWagon extends Smash {
+  spells() {
+    return { rage: 3, totem: 3, revive: 1 };
+  }
+
+  flanks(bt, A, flank) {
+    this.at(0, (b) => {
+      [this.queen] = this.drop(b, heroKind(A.heroes.queen), this.side(b, flank));
+      this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
+    });
+    this.at(0.8, (b) => {
+      [this.king] = this.drop(b, heroKind(A.heroes.king), this.side(b, -flank));
+      this.drop(b, troop('Archer'), this.side(b, -flank - 1, 1), 3);
+    });
+  }
+
+  core(bt, A, t0) {
+    this.at(t0, (b) => this.drop(b, troop('Super Wall Breaker'), this.side(b, 0)));
+    this.at(t0 + 0.3, (b) => this.drop(b, troop('Ice Golem'), this.side(b, 0)));
+    for (let i = 0; i < 7; i++) this.at(t0 + 1 + i * 0.15, (b) => this.pack.push(...this.drop(b, troop('Super Bowler'), this.side(b, (i - 3) * 1.3, 0.5))));
+    this.at(t0 + 1.2, (b) => this.drop(b, siege('Sky Wagon'), this.side(b, 0, 2), 1, { cc: [troop('Super Valkyrie'), troop('Super Yeti'), troop('Balloon')] }));
+    this.at(t0 + 1.6, (b) => {
+      this.drop(b, troop('Ruin Witch'), this.side(b, -1, 1.5));
+      this.drop(b, troop('Apprentice Warden'), this.side(b, 0.5, 1.5));
+    });
+    this.heroes(bt, A, t0 + 2);
+  }
+}
+
+// Throwers with a Troop Launcher: Earthquakes soften the way in, Ruin Witches raise Ruin
+// Knights from what the Throwers knock down.
+class Throwers extends Smash {
+  spells() {
+    return { totem: 4, freeze: 1, invis: 1, poison: 1 };
+  }
+
+  flanks(bt, A, flank) {
+    this.at(0, (b) => {
+      [this.queen] = this.drop(b, heroKind(A.heroes.queen), this.side(b, flank));
+      this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
+    });
+    this.at(0.8, (b) => {
+      [this.king] = this.drop(b, heroKind(A.heroes.king), this.side(b, -flank));
+      this.drop(b, troop('Super Barbarian'), this.side(b, -flank - 3), 2);
+      this.drop(b, troop('Archer'), this.side(b, -flank - 1, 1), 3);
+    });
+  }
+
+  core(bt, A, t0) {
+    // three Earthquakes on the defences just inside the wall the army walks at
+    const ex = this.E.x - this.nx * 9;
+    const ey = this.E.y - this.ny * 9;
+    const [spot] = quakeSpots(bt, 1, 0.03, 0, [], (x, y) => Math.hypot(x - ex, y - ey) <= 7);
+    if (spot) for (let i = 0; i < 3; i++) this.at(t0 - 0.6 + 0.2 * i, (b) => castSpell(b, SPELLS.quake, spot.x + this.wobble(0.8), spot.y + this.wobble(0.8)));
+    this.at(t0, (b) => this.drop(b, troop('Super Wall Breaker'), this.side(b, 0), 2));
+    this.at(t0 + 0.3, (b) => {
+      this.drop(b, troop('Ice Golem'), this.side(b, 0));
+      this.drop(b, troop('Balloon'), this.side(b, 0), 2);
+    });
+    for (let i = 0; i < 8; i++) this.at(t0 + 1 + i * 0.15, (b) => this.pack.push(...this.drop(b, troop('Thrower'), this.side(b, (i - 3.5) * 1.2, 0.5))));
+    this.at(t0 + 1.2, (b) => this.drop(b, siege('Troop Launcher'), this.side(b, 0, 3), 1, { cc: [troop('Ice Golem'), troop('Ice Golem'), troop('Rocket Balloon'), troop('Rocket Balloon')] }));
+    this.at(t0 + 1.6, (b) => {
+      this.drop(b, troop('Headhunter'), this.side(b, 1, 1));
+      for (let i = -1; i <= 1; i++) this.drop(b, troop('Ruin Witch'), this.side(b, i * 2, 1.5));
+    });
+    this.heroes(bt, A, t0 + 2);
+  }
+}
+
+// ---------------------------------------------------------------- Barch Squad spam
+// Eleven Earthquakes and no plan to speak of: three with the Queen's Giant Arrow and the Duke's
+// rocket on the best defences, eight in two sets of four to open walls, then Barch Squads all
+// round most of the base in two waves with the King and Warden in the middle.
+
+class Spam extends Script {
+  init(bt) {
+    this.setup(bt);
+    const A = this.o.army;
+    this.left = {};
+    this.pack = [];
+    const op = this.opener(bt, A, false);
+    const spots = quakeSpots(bt, 2, 0.12, 7, op && op.e ? [op.e] : [], null);
+    spots.forEach((p, k) => {
+      for (let i = 0; i < 4; i++) this.at(2 + k * 0.9 + i * 0.2, (b) => castSpell(b, SPELLS.quake, p.x + this.wobble(0.8), p.y + this.wobble(0.8)));
+    });
+    const t0 = (this.t0 = 4.5);
+    const a0 = this.o.angle ?? 0;
+    const squad = (f) => (b) => {
+      const a = a0 + (f + this.wobble(0.04)) * Math.PI * 0.72;
+      const p = edge(b, C, C, Math.cos(a), Math.sin(a));
+      this.pack.push(...barchSquad(b, p.x, p.y));
+    };
+    for (let i = 0; i < 13; i++) {
+      const f = (i / 12 - 0.5) * 2;
+      this.at(t0 + Math.abs(f) * 2.5, squad(f));
+    }
+    for (let i = 0; i < 10; i++) {
+      const f = ((i + 0.5) / 10 - 0.5) * 1.2;
+      this.at(t0 + 6 + Math.abs(f) * 2.5, squad(f));
+    }
+    this.at(t0 + 1.5, (b) => {
+      [this.king] = this.drop(b, heroKind(A.heroes.king), this.side(b, 0));
+    });
+    this.at(t0 + 2.2, (b) => {
+      [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
+    });
+    this.nextLook = 0;
+  }
+
+  tick(bt) {
+    this.run(bt);
+    if (bt.t < this.nextLook) return;
+    this.nextLook = bt.t + 0.5;
+    const t = bt.t;
+    const q = this.queen;
+    if (q && q.alive && !q.used && t > 4) useAbility(bt, q);
+    // Earthquake Boots and Spiky Ball: once the King stands among buildings
+    const k = this.king;
+    if (k && k.alive && !k.used) {
+      let near = 0;
+      for (const b of bt.B) if (b.alive && !b.hidden && rectDist(k.x, k.y, b) <= 8) near++;
+      if (near >= 7 || k.hp < k.max * 0.5 || t > this.t0 + 25) useAbility(bt, k);
+    }
+    // Fireball: when the defence nearest the Warden has company
+    const w = this.warden;
+    if (w && w.alive && !w.used) {
+      const b = bt.nearestBuilding(w.x, w.y, 'def');
+      let near = 0;
+      if (b) for (const o of bt.B) if (o.alive && o.isDef && !o.hidden && rectDist(b.cx, b.cy, o) <= 6) near++;
+      if (near >= 5 || w.hp < w.max * 0.5 || t > this.t0 + 20) useAbility(bt, w);
+    }
+  }
+}
+
+export const PLANS = { lalo: LaLo, smash: Smash, dragons: Dragons, bowlwagon: BowlWagon, throwers: Throwers, spam: Spam };
 export const makePlan = (army, o) => new PLANS[army.plan]({ ...o, army });

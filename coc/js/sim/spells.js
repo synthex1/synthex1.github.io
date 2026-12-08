@@ -42,8 +42,10 @@ const ZONE = {
   // Damage over time that builds up, with a slow, on defending units (or attackers when cast by a tower).
   poison(bt, z) {
     const list = z.side ? bt.att : bt.dfn;
+    const seen = z.side && bt.squadN ? new Map() : null;
     for (const u of list) {
       if (!u.alive || !inR(z, u.x, u.y) || u.k.noPoison) continue;
+      if (seen && u.squad && bt.spared(u, seen)) continue; // the rest of a squad is immune until these fall
       u.poisonT = (u.poisonT || 0) + DT;
       const f = Math.min(1, u.poisonT / z.ramp);
       bt.hurt(u, z.dps * f * DT * (u.k.poisonMul || 1), z.src);
@@ -117,7 +119,7 @@ const ZONE = {
       z.x = z.follow.x;
       z.y = z.follow.y;
     }
-    for (const u of bt.att) if (u.alive && !u.k.siege && inR(z, u.x, u.y)) bt.heal(u, z.hps * DT * (u.k.hero ? z.heroShare ?? 1 : 1));
+    for (const u of bt.att) if (u.alive && !u.k.siege && !u.k.noHeal && inR(z, u.x, u.y)) bt.heal(u, z.hps * DT * (u.k.hero ? z.heroShare ?? 1 : 1));
   },
   // Generic: call z.fn every tick.
   custom(bt, z) {

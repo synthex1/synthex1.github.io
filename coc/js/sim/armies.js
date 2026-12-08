@@ -31,6 +31,46 @@ export const ARMIES = {
       duke: { hero: 'Dragon Duke', gear: ['Stun Blaster', 'Electro Fangs'], pet: 'Spirit Fox' },
     },
   },
+  dragons: {
+    id: 'dragons', name: 'Dragons and Dragon Riders', legendId: '4000008-4000065_4000188', plan: 'dragons',
+    summary: '8 Dragons, 5 Dragon Riders, Ice Hound, 3 Rocket Balloons, Sky Wagon (Inferno Dragon, Ice Hound, 2 Balloons); 3 Earthquake, 2 Freeze, 4 Totem, Rage, Overgrowth',
+    heroes: {
+      queen: { hero: 'Archer Queen', gear: ['Giant Arrow', 'Action Figure'], pet: 'Frosty' },
+      warden: { hero: 'Grand Warden', gear: ['Eternal Tome', 'Healing Tome'], pet: 'Sneezy', air: true },
+      prince: { hero: 'Minion Prince', gear: ['Dark Orb', 'Meteor Staff'], pet: 'Greedy Raven' },
+      duke: { hero: 'Dragon Duke', gear: ['Rocket Backpack', 'Revenge Deck'], pet: 'Phoenix' },
+    },
+  },
+  bowlwagon: {
+    id: 'bowlwagon', name: 'Super Bowlers with Sky Wagon', legendId: '4000080_4000188', plan: 'bowlwagon',
+    summary: '7 Super Bowlers, 5 Healers, Ice Golem, Super Wall Breaker, Ruin Witch, Apprentice Warden, Sky Wagon (Super Valkyrie, Super Yeti, Balloon); 3 Rage, 3 Totem, Revive',
+    heroes: {
+      warden: { hero: 'Grand Warden', gear: ['Eternal Tome', 'Heroic Torch'], pet: 'Poison Lizard' },
+      queen: { hero: 'Archer Queen', gear: ['Giant Arrow', 'Action Figure'], pet: 'Sneezy' },
+      duke: { hero: 'Dragon Duke', gear: ['Fire Heart', 'Electro Fangs'], pet: 'Phoenix' },
+      king: { hero: 'Barbarian King', gear: ['Spiky Ball', 'Snake Bracelet'], pet: 'Frosty' },
+    },
+  },
+  barch: {
+    id: 'barch', name: 'Barch Squad spam', legendId: '4000195', plan: 'spam',
+    summary: '23 Barch Squads (15 Barbarians and 15 Archers each), 11 Earthquakes; no siege machine or Clan Castle',
+    heroes: {
+      queen: { hero: 'Archer Queen', gear: ['Giant Arrow', 'Action Figure'], pet: 'Frosty' },
+      duke: { hero: 'Dragon Duke', gear: ['Rocket Backpack', 'Flame Blower'], pet: 'Phoenix' },
+      warden: { hero: 'Grand Warden', gear: ['Fireball', 'Rage Gem'], pet: 'Sneezy' },
+      king: { hero: 'Barbarian King', gear: ['Earthquake Boots', 'Spiky Ball'], pet: 'Spirit Fox' },
+    },
+  },
+  throwers: {
+    id: 'throwers', name: 'Throwers with Troop Launcher', legendId: '4000132_4000135', plan: 'throwers',
+    summary: '8 Throwers, 5 Healers, 3 Ruin Witches, Ice Golem, 2 Super Wall Breakers, 2 Balloons, 2 Super Barbarians, Headhunter, Troop Launcher (2 Ice Golems, 2 Rocket Balloons); 3 Earthquake, 4 Totem, Freeze, Invisibility, Poison',
+    heroes: {
+      queen: { hero: 'Archer Queen', gear: ['Magic Mirror', 'Action Figure'], pet: 'Unicorn' },
+      warden: { hero: 'Grand Warden', gear: ['Life Gem', 'Rage Gem'], pet: 'Sneezy' },
+      duke: { hero: 'Dragon Duke', gear: ['Fire Heart', 'Revenge Deck'], pet: 'Phoenix' },
+      king: { hero: 'Barbarian King', gear: ['Spiky Ball', 'Snake Bracelet'], pet: 'Spirit Fox' },
+    },
+  },
 };
 for (const a of Object.values(ARMIES)) Object.assign(a, real(a.legendId));
 

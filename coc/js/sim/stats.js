@@ -37,6 +37,7 @@ export const ASSUMPTIONS = {
   launcherSpeed: 14, // tiles/s of a Troop Launcher barrel
   electromiteCd: 1,
   balloonFirst: 0.7, // s a Balloon hovers over a new target before its first bomb
+  squadSpacing: 0.5, // tiles between neighbours in a Barch Squad's line
 };
 
 const index = (tbl) => {

@@ -677,7 +677,7 @@ function tabSim(el) {
     <div class="row"><span class="lbl">Army</span><select id="simarmy">${ARMY_LIST.map((a) => `<option value="${a.id}" ${M.army === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
       <select id="simside">${SIDES.map(([v, l]) => `<option value="${v}" ${M.side === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="row"><button class="btn pri" id="simrun" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Running…' : 'Run one attack'}</button>
-      <button class="btn" data-stress="12" ${M.busy ? 'disabled' : ''}>Stress test</button><button class="btn" data-stress="40" ${M.busy ? 'disabled' : ''}>Long</button>
+      <button class="btn" data-stress="8" ${M.busy ? 'disabled' : ''}>Stress test</button><button class="btn" data-stress="24" ${M.busy ? 'disabled' : ''}>Long</button>
       <div class="bar" style="flex:1;min-width:50px"><i id="simbar" style="width:${Math.round(M.progress * 100)}%"></i></div></div>
     ${inv.missing?.length ? `<p class="note">This base is missing ${inv.missing.length} building types; results are for the base as drawn.</p>` : ''}
     ${R ? `<div class="h">Replay — ${esc(ARMY_LIST.find((a) => a.id === R.army)?.name || R.army)} from the ${sideName(R.angle, S.view.iso)}</div>
@@ -697,6 +697,7 @@ function tabSim(el) {
     <div class="cfg">${CFG_CHOICES.map((c) => `<label><span>${esc(c.label)}</span>${sel(c.key, c.options, M.cfg[c.key])}</label>`).join('')}</div>
     <details><summary>How to read this</summary><ul>
       <li>Every troop, hero, defence, trap and spell is simulated individually in tenth-of-a-second steps using the game's own stat tables and your exported levels.</li>
+      <li>The six armies are the most used in Legend League and make up about ${Math.round(ARMY_LIST.reduce((t, a) => t + a.share, 0) * 100)}% of attacks there. A stress test sends each one from all eight sides (three times each on Long).</li>
       <li>The attacker follows a scripted plan for that army. Real players vary; the plans are being tuned so that results against known bases match Legend League averages.</li>
       <li>Still approximate: defending troops walk in straight lines, and several newer abilities use the wiki's description where the game data is silent. See the README for the list.</li>
     </ul></details>`;

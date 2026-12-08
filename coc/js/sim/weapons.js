@@ -98,6 +98,8 @@ function impact(bt, b, w, tg, x, y, dm) {
   if (w.back) {
     const dir = Math.atan2(y - b.cy, x - b.cx);
     const list = bt.att;
+    const seen = bt.squadN ? new Map() : null;
+    if (seen && tg.squad) bt.spared(tg, seen);
     for (let i = 0; i < list.length; i++) {
       const u = list[i];
       if (!u.alive || u === tg || (u.fly ? !w.air : !w.ground)) continue;
@@ -106,6 +108,7 @@ function impact(bt, b, w, tg, x, y, dm) {
       const d = Math.hypot(dx, dy);
       if (d > w.back.len) continue;
       if (d > 0.3 && Math.abs(angDiff(Math.atan2(dy, dx), dir)) > w.back.half) continue;
+      if (seen && u.squad && bt.spared(u, seen)) continue;
       const f = d <= w.back.near ? 1 - (1 - w.back.mid) * (d / w.back.near) : w.back.mid - (w.back.mid - w.back.far) * ((d - w.back.near) / (w.back.len - w.back.near));
       bt.hurt(u, dmg * f, b);
     }

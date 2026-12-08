@@ -165,6 +165,39 @@
 - special_death_rage: drops a rage effect equal to a L4 Rage Spell (+160 % damage, +26 speed) with radius 4; duration shorter than a Rage Spell, value null; a defending Super Valkyrie's rage boosts defences by +60 % `[H]`
 - trapRules: housing 20 → not ejected by Spring Trap `[H]`
 
+### Dragon Rider (added for step 2; Fandom wiki + game tables, 8 Dec 2026)
+- L7: hp 6200, dps 510, 1.2 s, range 3.5, speed 2.5 tiles/s, housing 25, flying `[H GD]`
+- prefers: defences; single target, ground and air `[H]`
+- special_death: falls and explodes like a Balloon: 1300 damage, radius 2 `[H]`
+
+### Rocket Balloon
+- L10: hp 1500, dps 350 (3 s, 1050 per hit), death damage 790, speed 1.5, housing 8, splash 1.2 `[H GD]`
+- prefers: defences `[H]`
+- special_boosters: +52 game speed (+6.5 tiles/s) for the first 4 s after deployment `[H]`
+
+### Thrower
+- L5: hp 2800, dps 240 (2.5 s, 600 per hit), range 6, speed 2, housing 16; ground unit `[H GD]`
+- prefers: any; single target, ground and air `[H]`
+
+### Ruin Witch and Ruin Knight
+- Ruin Witch L5: hp 3300, speed 1.5, housing 26; cannot attack `[H GD]`
+- behaviour: stands still until a building is destroyed, then walks to rubble; ignores rubble inside closed wall compartments and rubble that is invisible or overgrown `[H]`
+- summon: clears the rubble for 4 s (it disappears), 2 s later a Ruin Knight rises there, even if she has died since the rubble was cleared `[H]`
+- limit: 10 Knights, then she destroys herself `[H]`
+- Ruin Knight L5 (wiki only, no table row): hp 4100, dps 360, 1 s, range 0.6, speed 14 (1.75 tiles/s), housing 18; melee, single target, any target; x3 against walls `[H FW]`
+
+### Super Barbarian
+- L10: hp 1550, dps 290, 0.8 s, range 0.6, speed 2.5, housing 5 `[H GD]`
+- special_rage: for the first 8 s after deployment +70 % damage and +16 game speed (+2 tiles/s); not active when he comes out of a Siege Machine `[H FW]`
+
+### Barch Squad
+- contents: 15 Barbarians and 15 Archers at the attacker's laboratory levels; 15 housing `[H]`
+- deployment: faces the centre of the village; Barbarians in a straight line, 7 each side of the first; Archers on the same spots 0.4 s later, one tile back `[H]`; spacing along the line not stated (sim assumes 0.5 tile `[L]`)
+- special_splash_resistance: one hit of splash damage harms at most 5 members at squad L3 (6 at L2); against a Poison Spell Tower the unharmed members stay immune until the harmed ones fall `[H]`
+
+### Druid (not modelled)
+- L7: hp 2000, heals 125/s in 1 s pulses, range 5, chains to 4 targets within 3 tiles, ground and air; turns into a defence-seeking Bear after 30 s or on death `[H]`
+
 ## 2. Siege machines
 
 ### Sky Wagon (siege 9, Workshop 9, added 27 Apr 2026, nerfed 26 May 2026)

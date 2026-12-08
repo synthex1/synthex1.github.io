@@ -4,7 +4,7 @@ import { construct } from '../js/generate.js';
 import { buildBase, attack, simulate, stress, trophies, ARMY_LIST, DEFAULT_CFG } from '../js/sim/index.js';
 import { Battle } from '../js/sim/battle.js';
 import { castSpell } from '../js/sim/spells.js';
-import { troop, heroKind, useAbility, SPELLS } from '../js/sim/roster.js';
+import { troop, heroKind, useAbility, barchSquad, SPELLS } from '../js/sim/roster.js';
 import { ARMIES } from '../js/sim/armies.js';
 
 const MAP = 44;
@@ -173,12 +173,106 @@ test('traps: Seeking Air Mines ignore small troops, Spring Traps throw light one
   assert.ok(barbs.bt.stats.killsBy['Spring Trap'] >= 1);
 });
 
+test('Barch Squad: thirty troops, and one blast harms only five of a squad', () => {
+  const layout = { items: [{ t: 'th', x: 38, y: 38 }, { t: 'gmine', x: 34, y: 4 }], walls: [] };
+  const { bt } = play(layout, [
+    [0, (b) => barchSquad(b, 3, 10)],
+    [0, (b) => b.deploy(troop('Barbarian'), 3, 20, 10)],
+    [1, (b) => {
+      assert.equal(b.att.length, 40);
+      b.splash(3, 12, 20, 1e6, 0, true, true, null);
+    }],
+  ], { time: 1.5, cfg: { hall: 'barb' } });
+  // five of the squad and all ten loose Barbarians are gone
+  assert.equal(bt.att.length, 25);
+  assert.ok(bt.att.every((u) => u.squad));
+});
+
+test('Ruin Witch raises a Ruin Knight from rubble she can walk to, not from rubble behind walls', () => {
+  const open = { items: [{ t: 'th', x: 38, y: 38 }, { t: 'gmine', x: 10, y: 10 }], walls: [] };
+  const a = play(open, [[0, (b) => {
+    b.deploy(troop('Archer'), 6, 11, 12);
+    b.deploy(troop('Ruin Witch'), 5, 11, 1);
+  }]], { time: 30, cfg: { hall: 'barb' } });
+  assert.equal(a.bt.B.find((b) => b.t === 'gmine').alive, false);
+  assert.equal(a.bt.att.filter((u) => u.k.name === 'Ruin Knight').length, 1);
+  const shut = { items: open.items, walls: wallRing(8, 8, 14, 14) };
+  const c = play(shut, [[0, (b) => {
+    b.deploy(troop('Archer'), 5, 11, 12);
+    b.deploy(troop('Ruin Witch'), 4, 11, 1);
+  }]], { time: 12, cfg: { hall: 'barb' } });
+  assert.equal(c.bt.B.find((b) => b.t === 'gmine').alive, false);
+  assert.equal(c.bt.att.filter((u) => u.k.name === 'Ruin Knight').length, 0);
+});
+
+test('Revive brings a fallen hero back with 80 % hitpoints; Fire Heart burns what stands near', () => {
+  const layout = { items: [{ t: 'th', x: 38, y: 38 }, { t: 'gmine', x: 10, y: 10 }], walls: [] };
+  let duke;
+  const { bt } = play(layout, [
+    [0, (b) => {
+      [duke] = b.deploy(heroKind({ hero: 'Dragon Duke', gear: ['Fire Heart', 'Revenge Deck'], pet: 'Frosty' }), 8, 11, 1);
+      useAbility(b, duke);
+    }],
+    [0.5, (b) => {
+      b.hurt(duke, 1e9, null);
+      assert.equal(duke.alive, false);
+      assert.equal(b.downed.length, 1);
+    }],
+    [1, (b) => castSpell(b, SPELLS.revive, 9, 12)],
+  ], { time: 1.5, cfg: { hall: 'barb' } });
+  assert.equal(duke.alive, true);
+  assert.ok(duke.hp > duke.max * 0.75 && duke.hp <= duke.max);
+  assert.equal(bt.downed.length, 0);
+  const mine = bt.B.find((b) => b.t === 'gmine');
+  assert.ok(!mine.alive || mine.max - mine.hp >= 3000);
+});
+
+test('Revenge Deck hits back; Earthquake Boots level walls and take 40 % off buildings; Fireball lands on the nearest defence', () => {
+  const layout = { items: [{ t: 'th', x: 38, y: 38 }, { t: 'ad', x: 10, y: 10 }, { t: 'ad', x: 14, y: 10 }, { t: 'gstor', x: 30, y: 6 }], walls: wallRing(29, 5, 33, 9) };
+  const { bt } = play(layout, [[0, (b) => {
+    const ad = b.B.find((x) => x.t === 'ad');
+    const [duke] = b.deploy(heroKind({ hero: 'Dragon Duke', gear: ['Fire Heart', 'Revenge Deck'], pet: 'Frosty' }), 2, 40, 1);
+    b.hurt(duke, 500, ad);
+    assert.equal(ad.max - ad.hp, 225);
+    assert.equal(duke.max - duke.hp, 500 - 60);
+    const [king] = b.deploy(heroKind(ARMIES.barch.heroes.king), 31.5, 3, 1);
+    useAbility(b, king);
+    const [warden] = b.deploy(heroKind(ARMIES.barch.heroes.warden), 2, 11, 1);
+    useAbility(b, warden);
+  }]], { time: 2.5, cfg: { hall: 'barb' } });
+  assert.equal([...bt.wallHp].filter((h) => h > 0).length, 0);
+  const stor = bt.B.find((b) => b.t === 'gstor');
+  // 40 % from the boots, then eight bounces of the Spiky Ball have nowhere else to go
+  assert.ok(stor.hp <= stor.max * 0.6 + 1);
+  for (const ad of bt.B.filter((b) => b.t === 'ad')) assert.ok(!ad.alive || ad.max - ad.hp >= 4100);
+});
+
+test('Rage Gem: friends near the Warden hit half again as hard, and Rage does not stack on top', () => {
+  const layout = { items: [{ t: 'th', x: 38, y: 38 }, { t: 'gstor', x: 20, y: 20 }], walls: [] };
+  let giant;
+  let far;
+  const seen = [];
+  play(layout, [
+    [0, (b) => {
+      b.deploy(heroKind(ARMIES.throwers.heroes.warden), 4, 21, 1);
+      [giant] = b.deploy(troop('Giant'), 5, 21, 1);
+      [far] = b.deploy(troop('Giant'), 5, 40, 1);
+    }],
+    [1, (b) => {
+      seen.push(b.damageOf(giant), b.damageOf(far));
+      castSpell(b, SPELLS.rage, giant.x, giant.y);
+    }],
+    [1.5, (b) => seen.push(b.damageOf(giant))],
+  ], { time: 2, cfg: { hall: 'barb' } });
+  assert.deepEqual(seen, [1.5, 1, 2.9]);
+});
+
 test('stress test reports every army with sane numbers', () => {
   const r = stress(construct(4, 'offset'), { perArmy: 4 });
   assert.equal(r.n, 4 * ARMY_LIST.length);
   for (const row of r.rows) {
     assert.ok(row.stars >= 0 && row.stars <= 3 && row.pct > 0 && row.pct <= 100);
-    assert.ok(row.legend.stars > 1.5 && row.share > 0.1);
+    assert.ok(row.legend.stars > 1.5 && row.share > 0.04);
     assert.ok(row.worst && row.weakSide >= row.trophies - 1e-9);
   }
   assert.ok(r.overall.trophies > 0 && r.overall.trophies <= 40);

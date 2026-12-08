@@ -255,7 +255,7 @@ function healer(bt, u) {
   if (u.cd <= 0) {
     u.cd += k.cd;
     const r2 = k.splashR * k.splashR;
-    const boost = t < u.rageUntil ? u.rageMul : 1;
+    const boost = bt.damageOf(u);
     for (const a of bt.att) {
       if (!a.alive || a.fly || a.k.noHeal) continue;
       const dx = a.x - tg.x;
@@ -421,13 +421,62 @@ function pet(bt, u) {
   else assault(bt, u, tg);
 }
 
+// Ruin Witch: cannot attack. Walks to the rubble of a destroyed building she can reach without
+// breaking a wall, clears it for 4 s and two seconds later a Ruin Knight rises there.
+function witch(bt, u) {
+  const t = bt.t;
+  if (t < u.stunUntil) return;
+  if (t < u.pushUntil) pushed(bt, u);
+  let r = u.rub;
+  if (!r) {
+    u.busy = false;
+    if (t < u.lookAt || u.knights >= u.k.knights) return;
+    u.lookAt = t + 0.5;
+    const cands = [];
+    for (const b of bt.rubble) if (!b.rubTaken && t >= b.hideUntil) cands.push([rectDist(u.x, u.y, b), b]);
+    if (!cands.length) return;
+    cands.sort((p, q) => p[0] - q[0]);
+    const c = cellOf(u.x, u.y);
+    for (let i = 0; i < cands.length && i < 6 && !r; i++) {
+      const b = cands[i][1];
+      if (bt.nav.fieldTo(b, false)[c] <= bt.nav.fieldTo(b, true)[c] + 2) r = b;
+    }
+    if (!r) return;
+    r.rubTaken = u;
+    u.rub = r;
+    u.busy = true;
+    u.vac = 0;
+    u.fieldOf = null;
+  }
+  if (u.vac === 0 && rectDist(u.x, u.y, r) > 0.6) {
+    if (bt.groundStep(u, r, bt.speedOf(u) * DT) >= 0) {
+      // a wall after all: give this one up
+      r.rubTaken = null;
+      u.rub = null;
+      u.lookAt = t + 1;
+    }
+    return;
+  }
+  u.vac += DT;
+  if (u.vac >= 4 && !r.rubGone) {
+    r.rubGone = true;
+    u.knights++;
+    const last = u.knights >= u.k.knights;
+    bt.later(2, () => {
+      bt.spawn(u.k.knight, r.cx, r.cy, 0);
+      if (last) bt.kill(u);
+    });
+  }
+  if (u.vac >= 6) u.rub = null;
+}
+
 // Things that only stand there (Totem) or run entirely from their `tick` (siege machines).
 function idle(bt, u) {
   if (bt.t < u.pushUntil && !u.k.noPush) pushed(bt, u);
   if (u.k.tick) u.k.tick(bt, u);
 }
 
-export const UNIT_AI = { std, guard, healer, breaker, warden, pet, idle };
+export const UNIT_AI = { std, guard, healer, breaker, warden, pet, idle, witch };
 
 export function onUnitDeath(bt, u) {
   const k = u.k;
