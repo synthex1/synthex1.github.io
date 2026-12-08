@@ -48,6 +48,11 @@ Attackers are other Legend players, so the attacking army is always at maximum l
   which four heroes defend, Clan Castle fill, Hall type, Inferno / X-Bow / Multi-Gear modes, the two
   Spell Tower spells, crafted defence, Skeleton Trap mode. These are inputs today and become search
   variables in step 4.
+- **League.** One setting, `cfg.league` (`legend1` by default; `legend2`, `legend3`, `none`),
+  scales both sides with the game's battle modifiers: defending building damage, defending hero
+  and Guardian damage and hitpoints up, attacking hero damage and hitpoints down. The army mix,
+  the max-level attackers and the real results used for comparison all come from Legend I logs,
+  so the other settings are physically right but have no real data behind the attacker model.
 - **Result.** Percentage = buildings destroyed ÷ buildings, rounded up (per the wiki); stars at
   50 %, Town Hall, 100 %; trophies by the Ranked formula.
 - **Randomness.** One seeded generator per battle; the same seed replays exactly.

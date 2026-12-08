@@ -267,6 +267,23 @@ test('Rage Gem: friends near the Warden hit half again as hard, and Rage does no
   assert.deepEqual(seen, [1.5, 1, 2.9]);
 });
 
+test('the league setting scales both sides: defences up, attacking heroes down', () => {
+  const layout = construct(3, 'fortress');
+  const hp = (league) => heroKind(ARMIES.lalo.heroes.queen, league).hp;
+  assert.ok(Math.abs(hp('legend1') / hp('none') - 0.8) < 1e-9);
+  assert.ok(Math.abs(hp('legend3') / hp('none') - 0.9) < 1e-9);
+  // a whole attack does better against the same base with no modifier than in Legend I
+  const base1 = buildBase(layout, { cfg: { league: 'legend1' } });
+  const base0 = buildBase(layout, { cfg: { league: 'none' } });
+  let a = 0;
+  let b = 0;
+  for (let i = 0; i < 6; i++) {
+    a += attack(base1, { army: 'dragons', angle: i, seed: 20 + i }).pct;
+    b += attack(base0, { army: 'dragons', angle: i, seed: 20 + i }).pct;
+  }
+  assert.ok(b > a);
+});
+
 test('stress test reports every army with sane numbers', () => {
   const r = stress(construct(4, 'offset'), { perArmy: 4 });
   assert.equal(r.n, 4 * ARMY_LIST.length);

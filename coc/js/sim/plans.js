@@ -79,6 +79,7 @@ class Script {
     this.tx = -this.ny;
     this.ty = this.nx;
     this.rng = bt.rng;
+    this.league = bt.base.league; // the attacking heroes carry this league's penalty
     this.E = edge(bt, C, C, this.nx, this.ny);
     for (const b of bt.B) {
       b.thrA = threat(b, true);
@@ -89,6 +90,9 @@ class Script {
   side(bt, s, back = 0) {
     const p = edge(bt, C + this.tx * s, C + this.ty * s, this.nx, this.ny);
     return back ? bt.base.legalDrop(p.x + this.nx * back, p.y + this.ny * back) : p;
+  }
+  hero(spec) {
+    return heroKind(spec, this.league);
   }
   wobble(v = 1) {
     return (this.rng.float() - 0.5) * 2 * v * this.j;
@@ -175,13 +179,13 @@ class Script {
     if (!op) return null;
     if (op.e) for (let i = 0; i < 3; i++) this.at(0.2 * i, (b) => castSpell(b, SPELLS.quake, op.e.x + this.wobble(0.8), op.e.y + this.wobble(0.8)));
     this.at(1.0, (b) => {
-      const [q] = this.drop(b, heroKind(A.heroes.queen), op.q.p);
+      const [q] = this.drop(b, this.hero(A.heroes.queen), op.q.p);
       this.queen = q;
       q.aim = [op.q.ux, op.q.uy];
       this.at(b.t + 0.6, (b2) => useAbility(b2, q));
     });
     this.at(1.4, (b) => {
-      const [d] = this.drop(b, heroKind(A.heroes.duke), op.d.p);
+      const [d] = this.drop(b, this.hero(A.heroes.duke), op.d.p);
       this.duke = d;
       this.at(b.t + 0.6, (b2) => useAbility(b2, d));
     });
@@ -443,11 +447,11 @@ class LaLo extends AirRaid {
     this.at(t0 + 1.5, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, width + 2)));
     this.at(t0 + 2.6, (b) => this.drop(b, troop('Inferno Dragon'), this.side(b, 0, 1)));
     this.at(t0 + 2.8, (b) => {
-      [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
+      [this.warden] = this.drop(b, this.hero(A.heroes.warden), this.side(b, 0, 1.5));
     });
     this.at(t0 + 3.0, (b) => this.drop(b, siege('Sky Wagon'), this.side(b, 1, 2), 1, { cc: [troop('Dragon'), troop('Ice Hound')] }));
     this.at(t0 + 3.4, (b) => {
-      [this.prince] = this.drop(b, heroKind(A.heroes.prince), this.side(b, -1, 1));
+      [this.prince] = this.drop(b, this.hero(A.heroes.prince), this.side(b, -1, 1));
     });
     this.at(95, (b) => this.cleanup(b, [...Array(4).fill(troop('Minion')), ...Array(3).fill(troop('Archer'))]));
   }
@@ -471,11 +475,11 @@ class Dragons extends AirRaid {
     }
     for (let i = 0; i < 5; i++) this.at(t0 + 2.4 + i * 0.1, (b) => this.pack.push(...this.drop(b, troop('Dragon Rider'), this.side(b, (i - 2) * 1.6, 0.5))));
     this.at(t0 + 2.8, (b) => {
-      [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
+      [this.warden] = this.drop(b, this.hero(A.heroes.warden), this.side(b, 0, 1.5));
     });
     this.at(t0 + 3.0, (b) => this.drop(b, siege('Sky Wagon'), this.side(b, 1, 2), 1, { cc: [troop('Inferno Dragon'), troop('Ice Hound'), troop('Balloon'), troop('Balloon')] }));
     this.at(t0 + 3.4, (b) => {
-      [this.prince] = this.drop(b, heroKind(A.heroes.prince), this.side(b, -1, 1));
+      [this.prince] = this.drop(b, this.hero(A.heroes.prince), this.side(b, -1, 1));
     });
     this.at(95, (b) => this.cleanup(b, [troop('Archer'), troop('Archer'), troop('Barbarian')]));
   }
@@ -506,11 +510,11 @@ class Smash extends Script {
 
   flanks(bt, A, flank) {
     this.at(0, (b) => {
-      [this.queen] = this.drop(b, heroKind(A.heroes.queen), this.side(b, flank));
+      [this.queen] = this.drop(b, this.hero(A.heroes.queen), this.side(b, flank));
       this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
     });
     this.at(0.8, (b) => {
-      [this.king] = this.drop(b, heroKind(A.heroes.king), this.side(b, -flank));
+      [this.king] = this.drop(b, this.hero(A.heroes.king), this.side(b, -flank));
       this.drop(b, troop('Baby Dragon'), this.side(b, -flank - 3));
       this.drop(b, troop('Wizard'), this.side(b, -flank + 2, 1), 2);
       this.drop(b, troop('Archer'), this.side(b, -flank - 1, 1), 3);
@@ -536,8 +540,8 @@ class Smash extends Script {
 
   heroes(bt, A, t) {
     this.at(t, (b) => {
-      [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
-      [this.duke] = this.drop(b, heroKind(A.heroes.duke), this.side(b, -1.5, 0.5));
+      [this.warden] = this.drop(b, this.hero(A.heroes.warden), this.side(b, 0, 1.5));
+      [this.duke] = this.drop(b, this.hero(A.heroes.duke), this.side(b, -1.5, 0.5));
     });
   }
 
@@ -614,11 +618,11 @@ class BowlWagon extends Smash {
 
   flanks(bt, A, flank) {
     this.at(0, (b) => {
-      [this.queen] = this.drop(b, heroKind(A.heroes.queen), this.side(b, flank));
+      [this.queen] = this.drop(b, this.hero(A.heroes.queen), this.side(b, flank));
       this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
     });
     this.at(0.8, (b) => {
-      [this.king] = this.drop(b, heroKind(A.heroes.king), this.side(b, -flank));
+      [this.king] = this.drop(b, this.hero(A.heroes.king), this.side(b, -flank));
       this.drop(b, troop('Archer'), this.side(b, -flank - 1, 1), 3);
     });
   }
@@ -645,11 +649,11 @@ class Throwers extends Smash {
 
   flanks(bt, A, flank) {
     this.at(0, (b) => {
-      [this.queen] = this.drop(b, heroKind(A.heroes.queen), this.side(b, flank));
+      [this.queen] = this.drop(b, this.hero(A.heroes.queen), this.side(b, flank));
       this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
     });
     this.at(0.8, (b) => {
-      [this.king] = this.drop(b, heroKind(A.heroes.king), this.side(b, -flank));
+      [this.king] = this.drop(b, this.hero(A.heroes.king), this.side(b, -flank));
       this.drop(b, troop('Super Barbarian'), this.side(b, -flank - 3), 2);
       this.drop(b, troop('Archer'), this.side(b, -flank - 1, 1), 3);
     });
@@ -708,10 +712,10 @@ class Spam extends Script {
       this.at(t0 + 6 + Math.abs(f) * 2.5, squad(f));
     }
     this.at(t0 + 1.5, (b) => {
-      [this.king] = this.drop(b, heroKind(A.heroes.king), this.side(b, 0));
+      [this.king] = this.drop(b, this.hero(A.heroes.king), this.side(b, 0));
     });
     this.at(t0 + 2.2, (b) => {
-      [this.warden] = this.drop(b, heroKind(A.heroes.warden), this.side(b, 0, 1.5));
+      [this.warden] = this.drop(b, this.hero(A.heroes.warden), this.side(b, 0, 1.5));
     });
     this.nextLook = 0;
   }
