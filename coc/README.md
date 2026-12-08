@@ -34,7 +34,7 @@ Use it to compare bases with each other. Real attack results will differ.
 
 The Attack tab simulates every troop, hero, pet, spell, defence, trap and wall in 0.1 s steps, using the game's stat tables (`data/game.js`), the owner's exported levels (`data/village.js`) and the mechanics notes in `docs/research/`. Two armies are modelled so far, Balloon Squad LaLo and Super Bowler smash, which together make up about 43 % of Legend attacks on Town Hall 19. The attacker follows a scripted plan. Results are not yet calibrated against real Legend outcomes, so read them as a comparison between bases and settings, not as a forecast. `docs/SIMULATOR.md` describes the model and lists what is approximate.
 
-`lab/` checks the simulator's movement and targeting against screen recordings of real attacks, one simple scenario at a time (see `lab/README.md`). The first finding not yet in the simulator: a troop changes target when a Hidden Tesla is revealed.
+`lab/` checks the simulator's movement and targeting against screen recordings of real attacks, one simple scenario at a time (see `lab/README.md`). First lead, not yet confirmed or in the simulator: a troop seems to change target when a Hidden Tesla is revealed.
 
 ## Data
 
