@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#11150f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Base Lab — TH19</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top">
+  <span class="brand">Base Lab <b>TH19</b></span>
+  <input id="name" class="name" type="text" maxlength="40" spellcheck="false" aria-label="Layout name">
+  <button id="undo" class="ib" title="Undo" aria-label="Undo">↶</button>
+  <button id="redo" class="ib" title="Redo" aria-label="Redo">↷</button>
+  <button id="save" class="btn sm">Save</button>
+</header>
+<main id="main">
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="chips" class="chips">
+      <button data-view="grid" class="chip on">Grid</button><button data-view="iso" class="chip">Game</button>
+      <span class="sep"></span>
+      <button data-ov="g" class="chip">Ground</button><button data-ov="a" class="chip">Air</button>
+      <button data-ov="rooms" class="chip">Rooms</button><button data-ov="red" class="chip">Drop zone</button>
+      <button id="fit" class="chip">Fit</button>
+    </div>
+    <div id="badge" class="badge" title="Overall score"></div>
+    <div id="hint" class="hint" hidden></div>
+  </section>
+  <section id="panel">
+    <nav id="tabs" class="tabs">
+      <button data-tab="gen" class="on">Generate</button><button data-tab="edit">Edit</button>
+      <button data-tab="an">Analyze</button><button data-tab="build">Build</button><button data-tab="saved">Saved</button>
+    </nav>
+    <div id="body" class="body"></div>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
