@@ -50,9 +50,11 @@ Attackers are other Legend players, so the attacking army is always at maximum l
   variables in step 4.
 - **League.** One setting, `cfg.league` (`legend1` by default; `legend2`, `legend3`, `none`),
   scales both sides with the game's battle modifiers: defending building damage, defending hero
-  and Guardian damage and hitpoints up, attacking hero damage and hitpoints down. The army mix,
-  the max-level attackers and the real results used for comparison all come from Legend I logs,
-  so the other settings are physically right but have no real data behind the attacker model.
+  and Guardian damage and hitpoints up, attacking hero damage and hitpoints down. The army mix
+  and the real results used for comparison come from Town Hall 19 players' battle logs that are
+  mostly Legend I (about 11,000 Legend I players plus a 2,000-player panel of any league; the
+  source does not split results by league). The other settings are physically right but have no
+  real data behind the attacker model.
 - **Result.** Percentage = buildings destroyed ÷ buildings, rounded up (per the wiki); stars at
   50 %, Town Hall, 100 %; trophies by the Ranked formula.
 - **Randomness.** One seeded generator per battle; the same seed replays exactly.

@@ -61,6 +61,16 @@ before a session ends or is compacted (owner's standing request).
   replaced by the simulator; that happens in step 4.
 - The Attack tab's stress test is 8 attacks per army (one per side), 24 on "Long".
 
+## Which league (raised 8 Dec 2026)
+- The owner is in **Legend III** and cares most about that league. The only real per-army results
+  are (mostly) Legend I, and the source publishes no split by league.
+- Proposed to the owner, not yet confirmed: calibrate the attacker model in step 3 with
+  `league: 'legend1'` against the Legend I figures, then run the base search in step 4 with
+  `league: 'legend3'`. The modifiers themselves are exact for every league (`LEAGUES` in `stats.js`).
+- What Legend III lacks is the army mix and attacker skill. The owner's own defence log (24
+  defences a week in Legend III: army, stars, percentage) is the best source; it was offered as an
+  early start on step 5. Never send the player tag to an outside service without asking.
+
 ## Ideas held for step 3
 - Fit `jitter`, `balloonFirst`, `wallCost` and the other `ASSUMPTIONS` per army against the real
   figures; the Legend data also has three-star rates, which the sim currently under-shoots for the
