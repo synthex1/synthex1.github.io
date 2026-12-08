@@ -14,13 +14,20 @@ No automation of the game: the owner plays and records, Claude reads the recordi
    phase comes from the wall tops (light-grey, low-saturation pixels), so every wall tile is found
    automatically. Ground positions sit about 22 px below the wall tops (estimated from building
    bases; uncertain by about ±0.3 tile, the main precision limit so far).
-2. **Troop track.** Difference from the frame before the drop, largest blob, foot point. 60 fps.
+2. **Troop track.** Before the troop is hurt: difference from the frame before the drop, largest
+   blob, foot point (rough: the sprite is translucent). Once it is hurt its green health bar shows,
+   and the bar's left end follows the troop to a pixel (`bars.py`). A wall's or building's
+   purple bar appears with the first hit and drops one step per hit, which times every hit.
 3. **Events.** Walls that disappear between frames, buildings destroyed, attack positions.
 4. **Replay in the simulator.** The mapped walls and nearby buildings go into a layout and the
    same troop is spawned at the measured drop point (`pilot1/pilot.mjs`).
 
-The scripts in `pilot1/` are the first, rough versions; the constants in `calib.py` belong to
-that one recording.
+`vision.py` does the grid for any recording or screenshot: lattice fit from the wall tops, wall
+tiles, ground coordinates, and alignment of one image's wall set onto another's (so every clip of
+the same map gets the same tile numbers). The scripts in `pilot1/` are the first, rough versions.
+
+Pitfall: when streaming raw frames, crop to even sizes and offsets. ffmpeg rounds odd crops on
+4:2:0 video, and the raw stream then shears by a row per frame.
 
 ## Recording checklist
 
@@ -39,9 +46,36 @@ recording's (top corner of the grass near (-2, 0)).
 | Walking speed | 1.95 ± 0.05 tiles/s | 2.0 (table value 200) | Match |
 | First target | Left Multi-Archer-style tower (6..8, 6..8) | Same | Match, but the drop was nearly equidistant from two towers, so it does not separate the distance rules |
 | Path shape | Grid path, not smoothed: diagonal, short straight, diagonal | Grid path, diagonal then straight | Close; order of segments differs |
-| Wall broken | (5, 6), the wall touching the target's corner | Ideal path: (5, 6). Actual units: (5, 6) in only 10 of 20 seeds; 4 other walls otherwise | Rule matches; the per-unit random offset changes which wall is broken. Simulator artifact to fix |
+| Wall broken | (5, 5), diagonally up from the target's top corner (first read as (5, 6): that wall is hidden behind the tower on screen; corrected 8 Dec with the repeat) | Ideal path: (5, 6). Actual units: (5, 6) in only 10 of 20 seeds; 4 other walls otherwise | Mismatch by one tile, and the per-unit random offset changes which wall is broken. Recheck after the full map is in |
 | After the wall fell | Went for the Hidden Tesla (revealed while it walked in), then both towers, then a wall | Keeps its first target until it dies | Mismatch. Either troops pick a new target after breaking a wall, or the Tesla reveal pulled it. Needs a designed test |
 | Survival | About 20 s | 6.8 s | Not a pathing question: the simulator used the owner's TH19 defence levels, not the map's |
+
+### Repeat (same drop, second recording)
+
+Same map, troop and drop spot. Times are seconds after the troop appears (pilot drop frame
+b 0.158 s, repeat c 0.535 s; the repeat's second clip starts 10.875 s into the first).
+
+| | Pilot | Repeat |
+|---|---|---|
+| Drop | (-2.3, -0.4) | 0.2-0.3 tile further in on both axes |
+| First target (the game's crosshair) | Left tower | Left tower |
+| Walk until +3.9 s | Same path | Same path: the frames match to a few pixels at every 0.6 s |
+| Last 1.5 tiles of the approach (from +3.9 s, when the Hidden Tesla appears) | Kept going diagonally | Stepped about 1 tile along +i first, then diagonally |
+| Stops at the wall | +5.2 s | +5.1 s |
+| Where it stands (health-bar anchor) | (2.57, 4.29) | (2.73, 3.17): 1.1 tiles apart along j |
+| Wall hits | +6.63, +8.37, about +10.2, about +12.0 (each about 26 % of the wall) | +6.63, about +8.3, then the same cadence |
+| Wall broken | (5, 5) at about +12 s | (5, 5) at about +12 s |
+| After the wall | Walks about 1 tile in; Hidden Tesla, left tower, right tower, then a wall | Same order; stand positions within 0.15 tile by the third target; phase times within 0.2-0.7 s |
+
+Verdict: the same drop gives the same targets, the same wall and the same timing. Only the
+route over the last tile and a half differed. Either the game's path is sensitive to a
+quarter-tile change in drop position (grid-cell quantisation), or something random happens when
+the Hidden Tesla is revealed. A third drop on the same spot, plus one deliberately a tile
+to the side, would separate the two.
+
+Health-bar anchor to feet: the troop's feet sit about (+27, +114) px from the left end of its
+bar at this zoom, i.e. about (+2.2, +1.4) tiles in anchor coordinates. Uncertain by about half
+a tile until it is checked against a known stand position.
 
 Open questions for the next tests, in order:
 1. Does a troop choose a new target after it breaks a wall (and how is "nearest" measured then)?
