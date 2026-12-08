@@ -60,8 +60,8 @@ sheet; `lab/vision.py` (grid from wall tops, alignment across clips) and `lab/ba
 (health-bar tracking) are the tools; `lab/paper_map.json` is the map so far.
 State 8 Dec 2026: pilot and repeat of one P.E.K.K.A drop analysed; same targets, wall and timing in
 both. The pilot's broken wall is corrected to (5, 5). Evidence that a Hidden Tesla's reveal makes a
-walking troop retarget; the simulator does not do this. Tests A-C sent to the owner; waiting for
-recordings. Simulator changes not yet made: retarget on reveal (once Test B confirms), the
+walking troop retarget; the simulator does not do this. Tests A-C sent to the owner. Test A first run
+in: points away from centre distance (see lab/README.md); a wider sweep is requested. Simulator changes not yet made: retarget on reveal (once Test B confirms), the
 per-unit random offset that changes which wall is broken, and a check of `nearestBuilding`'s
 distance rule against Test A.
 

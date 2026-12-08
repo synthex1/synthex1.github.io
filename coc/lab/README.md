@@ -114,6 +114,32 @@ first; if not, it breaks one of (8..10, 2) and hits the right tower first.
 **Test C (optional)** — the original P.E.K.K.A drop a third time, to see whether the side-step
 in the repeat comes back.
 
+### Test A, first run (8 Dec 2026, 10 Barbarians)
+
+Clip `ScreenRecording_12-08-2026_17-43-25` (5 s; a little more zoomed out than before, 38.4 px
+between wall lines instead of 41.2; the grid fit handles it). Drop times come from the card counter
+(x10 to x0): the first tap put down two at once, then one roughly every 0.13 s until 1.12 s. Drop
+points are the centres of the deploy rings, read on a quarter-tile grid (about ±0.15 tile).
+
+All ten went for the left tower: each walked straight down the screen towards it, and none moved
+towards the right tower's side. The drops ran from about (-2.5, 0.9) to about (-0.3, -0.4), i.e.
+from far left of the flip up to just past it.
+
+On this row (i + j = -0.75) the left/right flip should be at:
+
+| Rule | Flip at u = i - j | Right-most drops (u = 0.0 to 0.25) |
+|---|---|---|
+| Distance to the building's centre | -0.55 | Should have gone right: contradicted by about 0.6 tile |
+| Distance to a 2 x 2 hitbox inside the 3 x 3 footprint | -0.15 | Should have gone right: contradicted by 0.2-0.4 tile |
+| Distance to the footprint edge | +0.05 | Right on the line: consistent |
+
+So far this points away from centre distance, towards edge distance. It is not conclusive: the drops
+stopped just short of where the edge rule flips. The crosshair showed on the left tower once and
+stayed; with every troop picking the same target, it cannot tell whether it is drawn per troop.
+
+Next: the same row again, but starting about one wall block right of the P.E.K.K.A spot and ending
+about 2.5 blocks right, so that the flip is crossed.
+
 Older open questions, in order:
 1. Does a troop choose a new target after it breaks a wall (and how is "nearest" measured then)?
 2. Is "nearest" measured to the building's centre or to the edge of its hitbox? Needs a drop
