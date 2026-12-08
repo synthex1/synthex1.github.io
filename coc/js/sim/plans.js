@@ -68,6 +68,8 @@ function edge(bt, x, y, nx, ny) {
 class Script {
   constructor(o) {
     this.o = o;
+    // the shape of the plan: the class's defaults, overridden by the variant asked for
+    this.v = { ...this.constructor.SHAPE, ...(o.v || {}) };
     this.q = []; // timed actions
     this.left = {}; // spells not yet cast
   }
@@ -149,6 +151,19 @@ class Script {
       }
     }
     return best ? { x: best.cx, y: best.cy, score: bs } : null;
+  }
+  // Damage per second the defences that can reach the pack right now could deal to it.
+  pressure(bt, pack, air) {
+    let s = 0;
+    const t = bt.t;
+    for (const b of bt.B) {
+      if (!b.alive || b.hidden || t < b.offUntil || t < b.shieldUntil) continue;
+      const th = air ? b.thrA : b.thrG;
+      if (th <= 0) continue;
+      const rng = b.w.rMax || (b.w.stages ? b.w.stages[0].rMax : 0);
+      if (Math.hypot(b.cx - pack.x, b.cy - pack.y) <= rng + 1) s += th;
+    }
+    return s;
   }
   // Share of the pack's health lost over the last second.
   bleeding(bt, pack) {
@@ -329,7 +344,6 @@ class AirRaid extends Script {
     const A = this.o.army;
     this.left = this.spells();
     this.pack = [];
-    this.totemGap = 14;
     this.opener(bt, A, true);
     this.t0 = 4.5;
     this.army(bt, A, this.t0);
@@ -384,7 +398,7 @@ class AirRaid extends Script {
     if (this.left.haste && t >= (this.hasteAt || 0)) {
       let inside = 0;
       for (const u of this.pack) if (u.alive && t < u.hasteUntil) inside++;
-      if (inside < pack.n * 0.4) {
+      if (inside < pack.n * this.v.hasteFrac) {
         const p = ahead(3.5);
         this.cast(bt, 'haste', p.x, p.y);
         this.hasteAt = t + 5;
@@ -394,7 +408,7 @@ class AirRaid extends Script {
     // Rage: once the pack is under heavy fire
     if (this.left.rage && t > this.t0 + 5) {
       const hot = this.hotspot(bt, pack, 5, true, 10);
-      if (hot && (hot.score > 2200 || loss > 0.05)) {
+      if (hot && (hot.score > this.v.rageScore || loss > 0.05)) {
         const p = ahead(2.5);
         this.cast(bt, 'rage', p.x, p.y);
       }
@@ -403,16 +417,16 @@ class AirRaid extends Script {
     // Totem: give the defences ahead something nearer than the pack
     if (this.left.totem && t >= (this.totemAt || 0)) {
       const hot = this.hotspot(bt, pack, 5, true, 10);
-      if (hot && hot.score > 900) {
+      if (hot && hot.score > this.v.totemScore) {
         this.cast(bt, 'totem', hot.x, hot.y);
-        this.totemAt = t + this.totemGap;
+        this.totemAt = t + this.v.totemGap;
       }
     }
 
     // Freeze: the worst knot of defences shooting the pack
     if (this.left.freeze && t >= (this.freezeAt || 0)) {
       const hot = this.hotspot(bt, pack, 3.5, true, 9);
-      if (hot && (hot.score > 1500 || (loss > 0.06 && hot.score > 700))) {
+      if (hot && (hot.score > this.v.freezeScore || (loss > 0.06 && hot.score > 700))) {
         this.cast(bt, 'freeze', hot.x, hot.y);
         this.freezeAt = t + 3;
       }
@@ -422,9 +436,9 @@ class AirRaid extends Script {
     this.reviveFallen(bt);
 
     const w = this.warden;
-    if (w && w.alive && !w.used && (loss > 0.07 || w.hp < w.max * 0.5)) useAbility(bt, w);
+    if (w && w.alive && !w.used && (loss > this.v.wardenLoss || w.hp < w.max * 0.5)) useAbility(bt, w);
     const p = this.prince;
-    if (p && p.alive && !p.used && ((p.tt === 1 && p.tgt && p.tgt.isDef) || p.hp < p.max * 0.5 || t > this.t0 + 12)) useAbility(bt, p);
+    if (p && p.alive && !p.used && ((p.tt === 1 && p.tgt && p.tgt.isDef) || p.hp < p.max * 0.5 || t > this.t0 + this.v.princeAt)) useAbility(bt, p);
     const q = this.queen;
     if (q && q.alive && !q.used && t > 4) useAbility(bt, q);
   }
@@ -438,7 +452,7 @@ class LaLo extends AirRaid {
 
   army(bt, A, t0) {
     this.at(t0, (b) => this.drop(b, troop('Ice Hound'), this.side(b, 0)));
-    const width = 11 + this.wobble(3);
+    const width = this.v.width + this.wobble(3);
     for (let i = 0; i < 16; i++) {
       const s = ((i + 0.5) / 16 - 0.5) * 2 * width;
       this.at(t0 + 1.2 + Math.abs(s) * 0.06, (b) => this.pack.push(...this.drop(b, troop('Balloon'), this.side(b, s), 4)));
@@ -465,10 +479,9 @@ class Dragons extends AirRaid {
   }
 
   army(bt, A, t0) {
-    this.totemGap = 9;
     this.at(t0, (b) => this.drop(b, troop('Ice Hound'), this.side(b, 0)));
     this.at(t0 + 0.4, (b) => this.drop(b, troop('Rocket Balloon'), this.side(b, 0), 3));
-    const width = 9 + this.wobble(2);
+    const width = this.v.width + this.wobble(2);
     for (let i = 0; i < 8; i++) {
       const s = ((i + 0.5) / 8 - 0.5) * 2 * width;
       this.at(t0 + 1.2 + Math.abs(s) * 0.08, (b) => this.pack.push(...this.drop(b, troop('Dragon'), this.side(b, s))));
@@ -486,19 +499,19 @@ class Dragons extends AirRaid {
 }
 
 // ---------------------------------------------------------------- ground smashes
-// Queen with Healers on one flank and the King on the other clear the outside, then the main
-// pack goes in through the middle behind Super Wall Breakers with the Warden, the Duke and a
-// siege machine. Spells are cast on the pack as it needs them. Subclasses give the troops.
+// The King and a few troops open one flank, then the main pack goes in through the middle
+// behind Super Wall Breakers and Ice Golems, with the Healers, Queen, Warden, Duke and a siege
+// machine behind it. Spells are cast on the pack as it needs them. Subclasses give the troops.
 
 class Smash extends Script {
   init(bt) {
     this.setup(bt);
     const A = this.o.army;
     this.left = this.spells();
-    const flank = 9 + this.wobble(2);
+    const flank = this.v.flank + this.wobble(2);
     this.pack = [];
     this.flanks(bt, A, flank);
-    const t0 = (this.t0 = 11 + this.wobble(3));
+    const t0 = (this.t0 = Math.max(1.5, this.v.lead + this.wobble(3)));
     this.core(bt, A, t0);
     this.nextLook = 0;
   }
@@ -509,10 +522,6 @@ class Smash extends Script {
   }
 
   flanks(bt, A, flank) {
-    this.at(0, (b) => {
-      [this.queen] = this.drop(b, this.hero(A.heroes.queen), this.side(b, flank));
-      this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
-    });
     this.at(0.8, (b) => {
       [this.king] = this.drop(b, this.hero(A.heroes.king), this.side(b, -flank));
       this.drop(b, troop('Baby Dragon'), this.side(b, -flank - 3));
@@ -538,7 +547,12 @@ class Smash extends Script {
     this.heroes(bt, A, t0 + 2);
   }
 
+  // Warden and Duke behind the pack, and the Healers on the pack itself
   heroes(bt, A, t) {
+    this.at(t - 0.6, (b) => this.drop(b, troop('Healer'), this.side(b, 0, 2), 5));
+    this.at(t - 0.3, (b) => {
+      [this.queen] = this.drop(b, this.hero(A.heroes.queen), this.side(b, 1.5, 1.5));
+    });
     this.at(t, (b) => {
       [this.warden] = this.drop(b, this.hero(A.heroes.warden), this.side(b, 0, 1.5));
       [this.duke] = this.drop(b, this.hero(A.heroes.duke), this.side(b, -1.5, 0.5));
@@ -550,12 +564,17 @@ class Smash extends Script {
     if (bt.t < this.nextLook) return;
     this.nextLook = bt.t + 0.5;
     const t = bt.t;
+    const v = this.v;
     const pack = centroid(this.pack);
     const loss = this.bleeding(bt, pack);
     const q = this.queen;
-    if (q && q.alive && !q.used && (q.hp < q.max * 0.5 || t > this.t0 + 6)) useAbility(bt, q);
+    if (q && q.alive && !q.used && (q.hp < q.max * 0.5 || t > this.t0 + v.queenAt)) useAbility(bt, q);
     const k = this.king;
-    if (k && k.alive && !k.used && (k.hp < k.max * 0.45 || t > this.t0 + 10)) useAbility(bt, k);
+    if (k && k.alive && !k.used) {
+      let near = 0;
+      for (const b of bt.B) if (b.alive && !b.hidden && rectDist(k.x, k.y, b) <= 8) near++;
+      if (k.hp < k.max * 0.45 || (near >= v.kingNear && t > this.t0 + 2) || t > this.t0 + v.kingAt) useAbility(bt, k);
+    }
     this.reviveFallen(bt);
     if (!pack || t < this.t0 + 2.5) return;
 
@@ -578,35 +597,46 @@ class Smash extends Script {
     const fd = Math.hypot(fx - pack.x, fy - pack.y) || 1;
     const ahead = (d) => ({ x: pack.x + ((fx - pack.x) / fd) * Math.min(d, fd), y: pack.y + ((fy - pack.y) / fd) * Math.min(d, fd) });
 
+    const fire = this.pressure(bt, pack, false); // what the defences in reach could deal
     const hot = this.hotspot(bt, pack, 3.5, false, 11);
-    if (this.left.rage && t >= (this.rageAt || 0) && raged < pack.n * 0.5 && hot) {
+    if (this.left.rage && t >= (this.rageAt || 0) && raged < pack.n * 0.5 && fire > v.rageFire) {
       const p = ahead(2.5);
       this.cast(bt, 'rage', p.x, p.y);
       this.rageAt = t + 8;
     }
-    if (this.left.totem && t >= (this.totemAt || 0) && hot && hot.score > 800) {
+    if (this.left.totem && t >= (this.totemAt || 0) && hot && fire > v.totemFire) {
       this.cast(bt, 'totem', hot.x, hot.y);
       this.totemAt = t + 8;
     }
-    if (this.left.freeze && t >= (this.freezeAt || 0) && hot && (hot.score > 1600 || (loss > 0.05 && hot.score > 700))) {
+    if (this.left.freeze && t >= (this.freezeAt || 0) && hot && fire > v.freezeFire && (hot.score > 1200 || loss > 0.05)) {
       this.cast(bt, 'freeze', hot.x, hot.y);
       this.freezeAt = t + 3;
     }
+    // the Warden's ability when the pack is under real fire and bleeding, else Invisibility
     const w = this.warden;
-    if (w && w.alive && !w.used && (loss > 0.05 || w.hp < w.max * 0.5)) {
+    const hurt = pack.hp < this.packMax(pack) * v.tomeHp;
+    if (w && w.alive && !w.used && ((fire > v.tomeFire && loss > 0.03) || hurt || w.hp < w.max * 0.4)) {
       useAbility(bt, w);
       this.calm = t + 7.5;
-    } else if (this.left.invis && t >= (this.calm || 0) && loss > 0.07) {
-      this.cast(bt, 'invis', pack.x, pack.y);
+    } else if (this.left.invis && t >= (this.calm || 0) && loss > v.invisLoss && fire > v.invisFire) {
+      // behind the pack, so that it is hidden while what it is shooting at stays in sight
+      const p = ahead(-v.invisBack);
+      this.cast(bt, 'invis', p.x, p.y);
       this.calm = t + 4;
     }
     const d = this.duke;
     if (d && d.alive && !d.used) {
       let near = 0;
       for (const b of bt.B) if (b.alive && b.isDef && !b.hidden && rectDist(d.x, d.y, b) <= 8) near++;
-      if (near >= 5 || d.hp < d.max * 0.4) useAbility(bt, d);
+      if (near >= v.dukeNear || d.hp < d.max * 0.4) useAbility(bt, d);
     }
     this.poisonDefenders(bt, pack);
+  }
+
+  // The most health the pack has had (so reinforcements do not hide losses).
+  packMax(pack) {
+    this.top = Math.max(this.top || 0, pack.hp);
+    return this.top;
   }
 }
 
@@ -617,10 +647,6 @@ class BowlWagon extends Smash {
   }
 
   flanks(bt, A, flank) {
-    this.at(0, (b) => {
-      [this.queen] = this.drop(b, this.hero(A.heroes.queen), this.side(b, flank));
-      this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
-    });
     this.at(0.8, (b) => {
       [this.king] = this.drop(b, this.hero(A.heroes.king), this.side(b, -flank));
       this.drop(b, troop('Archer'), this.side(b, -flank - 1, 1), 3);
@@ -648,10 +674,6 @@ class Throwers extends Smash {
   }
 
   flanks(bt, A, flank) {
-    this.at(0, (b) => {
-      [this.queen] = this.drop(b, this.hero(A.heroes.queen), this.side(b, flank));
-      this.at(b.t + 0.4, (b2) => this.drop(b2, troop('Healer'), this.side(b2, flank, 2), 5));
-    });
     this.at(0.8, (b) => {
       [this.king] = this.drop(b, this.hero(A.heroes.king), this.side(b, -flank));
       this.drop(b, troop('Super Barbarian'), this.side(b, -flank - 3), 2);
@@ -699,7 +721,7 @@ class Spam extends Script {
     const t0 = (this.t0 = 4.5);
     const a0 = this.o.angle ?? 0;
     const squad = (f) => (b) => {
-      const a = a0 + (f + this.wobble(0.04)) * Math.PI * 0.72;
+      const a = a0 + (f + this.wobble(0.04)) * Math.PI * this.v.arc;
       const p = edge(b, C, C, Math.cos(a), Math.sin(a));
       this.pack.push(...barchSquad(b, p.x, p.y));
     };
@@ -709,7 +731,7 @@ class Spam extends Script {
     }
     for (let i = 0; i < 10; i++) {
       const f = ((i + 0.5) / 10 - 0.5) * 1.2;
-      this.at(t0 + 6 + Math.abs(f) * 2.5, squad(f));
+      this.at(t0 + this.v.gap + Math.abs(f) * 2.5, squad(f));
     }
     this.at(t0 + 1.5, (b) => {
       [this.king] = this.drop(b, this.hero(A.heroes.king), this.side(b, 0));
@@ -732,7 +754,7 @@ class Spam extends Script {
     if (k && k.alive && !k.used) {
       let near = 0;
       for (const b of bt.B) if (b.alive && !b.hidden && rectDist(k.x, k.y, b) <= 8) near++;
-      if (near >= 7 || k.hp < k.max * 0.5 || t > this.t0 + 25) useAbility(bt, k);
+      if (near >= this.v.kingNear || k.hp < k.max * 0.5 || t > this.t0 + 25) useAbility(bt, k);
     }
     // Fireball: when the defence nearest the Warden has company
     const w = this.warden;
@@ -740,10 +762,20 @@ class Spam extends Script {
       const b = bt.nearestBuilding(w.x, w.y, 'def');
       let near = 0;
       if (b) for (const o of bt.B) if (o.alive && o.isDef && !o.hidden && rectDist(b.cx, b.cy, o) <= 6) near++;
-      if (near >= 5 || w.hp < w.max * 0.5 || t > this.t0 + 20) useAbility(bt, w);
+      if (near >= this.v.wardenNear || w.hp < w.max * 0.5 || t > this.t0 + 20) useAbility(bt, w);
     }
   }
 }
 
+// Plan shapes: the numbers that say how a plan is played. SHAPE is the class's starting point,
+// an army's own tuned values (`shape` in armies.js) override it, and a scouting attacker also
+// weighs the alternatives in `shapes` there.
+const AIR = { freezeScore: 1500, totemScore: 900, rageScore: 2200, wardenLoss: 0.07, princeAt: 12, hasteFrac: 0.4 };
+LaLo.SHAPE = { ...AIR, width: 11, totemGap: 14 };
+Dragons.SHAPE = { ...AIR, width: 9, totemGap: 9 };
+Smash.SHAPE = { flank: 4, lead: 3, queenAt: 6, kingAt: 10, kingNear: 99, rageFire: 1, totemFire: 800, freezeFire: 700, tomeFire: 1, tomeHp: 0, invisLoss: 0.07, invisFire: 0, invisBack: 0, dukeNear: 5 };
+Spam.SHAPE = { arc: 0.72, gap: 6, kingNear: 7, wardenNear: 5 };
+
 export const PLANS = { lalo: LaLo, smash: Smash, dragons: Dragons, bowlwagon: BowlWagon, throwers: Throwers, spam: Spam };
-export const makePlan = (army, o) => new PLANS[army.plan]({ ...o, army });
+export const makePlan = (army, o) => new PLANS[army.plan]({ ...o, army, v: { ...army.shape, ...(o.v || {}) } });
+export const shapeOf = (army) => ({ ...PLANS[army.plan].SHAPE, ...army.shape });

@@ -24,10 +24,10 @@ Attackers are other Legend players, so the attacking army is always at maximum l
 | `spells.js` | Lasting area effects ("zones") and Earthquake |
 | `stats.js` | Defending side: turns tables + levels + defensive settings into weapon and trap specs |
 | `roster.js` | Attacking side: troops, siege machines, heroes with equipment and pets, spells |
-| `armies.js` | The armies that can be played, with their real Legend results |
-| `plans.js` | Scripted attack plans: `AirRaid` (LaLo, Dragons), `Smash` (both Bowler armies, Throwers), `Spam` (Barch) |
+| `armies.js` | The armies that can be played, with their real Legend results and fitted `jitter`, `scout`, `edge` |
+| `plans.js` | Scripted attack plans: `AirRaid` (LaLo, Dragons), `Smash` (both Bowler armies, Throwers), `Spam` (Barch); each with a `SHAPE` of tunable numbers |
 | `world.js` | Layout → simulator base (buildings, traps, walls, deploy zone, defenders) |
-| `index.js` | `simulate(layout, o)`, `stress(layout, o)`, `attack(base, o)`, `trophies(stars, pct)` |
+| `index.js` | `simulate(layout, o)`, `stress(layout, o)`, `attack(base, o)`, `scout(base, army)`, `choosePlan`, `trophies(stars, pct)` |
 | `../simview.js` | Draws a recorded battle on the canvas |
 
 `js/worker.js` runs `simulate` and `stress` off the main thread for the Attack tab.
@@ -64,7 +64,7 @@ Attackers are other Legend players, so the attacking army is always at maximum l
 | Army | Real (vs TH19) | Plan |
 |---|---|---|
 | Balloon Squad LaLo | 2.23★, 89.8 %, 36.9 % three-star, 25 % of attacks | Opener search: 3 Earthquakes + Giant Arrow + Rocket Backpack placed to kill the most valuable defences together. Then Ice Hound, a line of 16 squads, Warden, Sky Wagon, Prince; Haste, Totem, Freeze, Overgrowth, Poison and the Eternal Tome cast by simple rules |
-| Super Bowler smash | 2.18★, 87.3 %, 25.9 % three-star, 18 % of attacks | Queen with Healers on one flank, King on the other, then Super Wall Breakers, Bowlers, Troop Launcher, Warden, Duke through the middle; Rage, Freeze, Invisibility and abilities by rule |
+| Super Bowler smash | 2.18★, 87.3 %, 25.9 % three-star, 18 % of attacks | King and a few flank troops on one side, then Super Wall Breakers, Bowlers and Troop Launcher through the middle with the Queen, five Healers, Warden and Duke just behind them; Rage, Totem, Freeze, Invisibility and abilities when incoming fire passes set levels |
 | Dragons and Dragon Riders | 2.13★, 85.1 %, 25.2 % three-star, 11 % of attacks | The LaLo opener, then Ice Hound, 3 Rocket Balloons, a line of 8 Dragons, 5 Dragon Riders through the middle, Warden (Eternal + Healing Tome), Sky Wagon, Prince (Meteor Staff); Rage, 4 Totems, Freeze, Overgrowth by rule |
 | Super Bowlers with Sky Wagon | 2.17★, 86.1 %, 23.7 % three-star, 8 % of attacks | The smash with 7 Bowlers, one Ruin Witch, a Sky Wagon and a Fire Heart Duke; 3 Rage, 3 Totems, and Revive on the first hero to fall |
 | Barch Squad spam | 1.67★, 75.4 %, 12.9 % three-star, 5 % of attacks | The opener scored for ground defences (3 Earthquakes, Giant Arrow, Rocket Backpack + Flame Blower), 8 more Earthquakes in two sets of four where they open the most walls, then 23 squads round about 260° of the base in two waves; King (Earthquake Boots, Spiky Ball) and Warden (Fireball, Rage Gem) in the middle |
@@ -72,26 +72,78 @@ Attackers are other Legend players, so the attacking army is always at maximum l
 
 Together these are about 72 % of Legend attacks on Town Hall 19.
 
-A plan takes the side attacked (`angle`) and `jitter` (0–1: delays, placement error, a
-less-than-best opener). They are scripts, not searches. Step 3 replaces fixed choices with a search
-and fits `jitter` and the open assumptions so that results on known bases match the real figures.
+A plan takes the side attacked (`angle`), `jitter` (0–1: delays, placement error, a
+less-than-best opener) and a **shape** `v`: the plan's own numbers (flank width, when the Queen and
+King go in, the incoming-fire levels at which Rage, Totem, Freeze and the Tomes are used, line
+width, and so on). Each plan class has a `SHAPE` default; an army can override parts with
+`shape`, list alternatives to try in `shapes`, and one attack can override with `o.v`.
 
-**Uncalibrated results today** (three generated bases, 16 attacks per army on each):
+### Scouting (`index.js`)
 
-| Army | Simulator | Real |
-|---|---|---|
-| Balloon Squad LaLo | 2.08★, 85 %, 21 % three-star | 2.23★, 90 %, 37 % |
-| Super Bowler smash | 1.94★, 74 %, 0 % | 2.18★, 87 %, 26 % |
-| Dragons and Dragon Riders | 2.23★, 91 %, 33 % | 2.13★, 85 %, 25 % |
-| Super Bowlers with Sky Wagon | 2.02★, 79 %, 4 % | 2.17★, 86 %, 24 % |
-| Barch Squad spam | 1.65★, 70 %, 0 % | 1.67★, 75 %, 13 % |
-| Throwers with Troop Launcher | 2.02★, 75 %, 4 % | 2.20★, 87 %, 33 % |
+A real attacker looks at the base before choosing how to attack. `scout(base, army)` rehearses
+the army once from each of eight sides (and each of the army's alternative `shapes` on the two
+best sides), ranks the results and caches them on the base. `choosePlan(list, skill, u)` then
+picks: skill 1 always takes the best-rehearsed plan, skill 0 takes any; in between each step down
+the ranking is `(1 − skill)` times as likely. The attack itself runs on a different seed from the
+rehearsal, so a plan that rehearsed well by luck does not repeat exactly.
 
-The air armies are close (Dragons a little strong, LaLo a little weak). The four ground armies
-reach two stars about as often as real players but fall 5–13 points short on destruction and
-almost never three-star: the ground plans stall in the core. That is the main thing for step 3.
+`stress(layout, o)` does this for every army: scout (8 battles), then `perArmy` attacks (default
+8) spread along that distribution. It reports per army the average stars, percentage, three-star
+rate and trophies, the worst hit taken (with angle, shape and seed, so the app can replay it) and
+the best rehearsal; overall, trophies weighted by each army's share of real attacks.
+`simulate(layout, o)` with no `angle` scouts and takes the best plan.
 
-Treat comparisons between bases as indicative and absolute numbers as provisional until step 3.
+### Calibration (step 3, 8 Dec 2026)
+
+Each army carries three fitted numbers in `armies.js`:
+
+| | meaning |
+|---|---|
+| `jitter` | execution error, 0–1 |
+| `scout` | scouting skill, 0–1 (above) |
+| `edge` | attackers take `1/edge` of all damage (`Battle` option, applied as `u.dr` at spawn) |
+
+`edge` is a stand-in, not a mechanic. The scripts do not funnel, re-target, save spells for the
+right moment or adapt mid-attack as a Legend player does; with `edge` 1 four of the six armies
+stall short of the real results whatever `jitter` and `scout` are. Before settling for it, the
+ground plans were reworked (Queen and Healers behind the main pack instead of a lone flank walk
+that died in 10–25 s, Healers moving off a full-health target, abilities and spells triggered by
+incoming fire rather than by the clock) and a coordinate search over the shape numbers was run
+(`tools/calib/tune.mjs`); neither closed the gap, so the remainder is fitted and labelled.
+
+The fit (`tools/calib/fit.mjs`) uses six generated bases (two each of Fortress, Ring, Offset;
+`tools/calib/bases.json`) with every defence at max level and the Legend I modifiers, since the
+real figures are mostly Legend I. Loss per army:
+`((stars − S)/0.12)² + ((pct − P)/3)² + ((three − T)/0.07)²`.
+
+| Army | jitter | scout | edge | Fit bases (96 attacks) | Held-out bases (96 attacks) | Real |
+|---|---|---|---|---|---|---|
+| Balloon Squad LaLo | 0.45 | 0.8 | 1.25 | 2.32★, 91 %, 38 % three-star | 2.33★, 92 %, 43 % | 2.23★, 90 %, 37 % |
+| Super Bowler smash | 0.45 | 0.8 | 1.2 | 2.26★, 87 %, 29 % | 2.29★, 89 %, 30 % | 2.18★, 87 %, 26 % |
+| Dragons and Dragon Riders | 0.6 | 0.2 | 1 | 2.08★, 88 %, 22 % | 2.04★, 87 %, 26 % | 2.13★, 85 %, 25 % |
+| Super Bowlers with Sky Wagon | 0.35 | 0.4 | 1 | 2.21★, 86 %, 22 % | 2.11★, 86 %, 15 % | 2.17★, 86 %, 24 % |
+| Barch Squad spam | 0.7 | 1 | 1.1 | 1.79★, 75 %, 0 % | 1.77★, 73 %, 0 % | 1.67★, 75 %, 13 % |
+| Throwers with Troop Launcher | 0.45 | 0.4 | 1.2 | 2.44★, 92 %, 44 % | 2.30★, 87 %, 32 % | 2.20★, 87 %, 33 % |
+
+The held-out bases (`holdout.json`, six other generated layouts) were never fitted on;
+`tools/calib/check.mjs` produces both columns by playing the armies exactly as the app does.
+Weighted by usage the six armies take 29.8 trophies per defence on the fit bases and 29.5 on the
+held-out ones.
+
+What the calibration does and does not give:
+
+- Average strength per army is right for a typical generated base at max level in Legend I.
+- It is fitted on generated bases, which are not what Legend players actually face. If generated
+  bases are weaker than real Legend bases, the fitted attackers are too weak, and the reverse.
+  Only the owner's real results (step 5) can settle that.
+- Barch never three-stars in the simulator (real 13 %): its real results are more spread out than
+  the script's. Its averages match.
+- Results are steep in `edge` for the Thrower army (1.2 gives 31 % three-stars on the fit bases,
+  1.35 gives about 80 %): outcomes are close to all-or-nothing once the pack survives the core.
+  Expect the same steepness in anything that shifts the balance, including the league setting.
+- **Other leagues are not calibrated.** With the same attackers, the softer Legend III modifiers
+  move one generated base from 30.8 to 35.5 trophies per defence. Real Legend III attackers are
+  presumably weaker than Legend I attackers, but there is no data for how much.
 
 ## Known approximations
 
@@ -133,11 +185,12 @@ Ordered roughly by how much they could matter.
 
 ## Speed
 
-About 0.1–0.3 s per battle in Node on one core; a 48-attack stress test (six armies, eight sides)
-takes about 8–10 s. The Barch army puts some 700 units on the field and is the slowest per second
-of battle, but its battles are short. Not yet profiled; the nav floods and the per-defence
-nearest-target scans are the obvious places to look when step 4 needs thousands of battles per
-candidate.
+About 0.1–0.3 s per battle in Node on one core. A stress test is now 96 battles (six armies, eight
+rehearsals and eight attacks each) and takes about 17–22 s; "Long" is 240. The Barch army puts
+some 700 units on the field and is the slowest per second of battle, but its battles are short.
+Not yet profiled; the nav floods and the per-defence nearest-target scans are the obvious places
+to look when step 4 needs thousands of battles per candidate. The scouting result is cached on
+the built base (`base._scout`), so repeated stress tests of one base object do not rehearse again.
 
 ## Tests
 
@@ -146,4 +199,4 @@ determinism, armies end to end, target layers, defence preference, walls and Wal
 Earthquake stacking, Freeze and Overgrowth, single Inferno ramp, Spiky Tower, Monolith, Giant
 Arrow, automatic hero abilities, traps, Barch Squad splash resistance, Ruin Witch and rubble,
 Revive and Fire Heart, Revenge Deck, Earthquake Boots, Fireball, the Rage Gem aura against Rage,
-and the stress-test report.
+the league setting on both sides, and the stress-test report (scouting included).

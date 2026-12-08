@@ -18,7 +18,7 @@ import { DT, BATTLE_TIME, rectDist } from './common.js';
 const FRAME_EVERY = 2; // ticks between replay frames
 
 export class Battle {
-  // base: from world.js buildBase(). opts: { seed, record, wallCost, time }
+  // base: from world.js buildBase(). opts: { seed, record, wallCost, time, edge }
   constructor(base, opts = {}) {
     this.base = base;
     this.opts = opts;
@@ -26,6 +26,7 @@ export class Battle {
     this.tick = 0;
     this.uid = 0;
     this.limit = opts.time || BATTLE_TIME;
+    this.edge = opts.edge || 1; // calibration: attackers take 1/edge of all damage (see docs/SIMULATOR.md)
     this.rng = makeRng(opts.seed || 1);
     this.nav = new Nav(opts.wallCost ?? base.wallCost ?? 10);
     this.B = base.buildings.map((s, i) => ({
@@ -80,6 +81,7 @@ export class Battle {
       auraUntil: 0, auraMul: 1,
       ox: (this.rng.float() - 0.5) * 1.2, oy: (this.rng.float() - 0.5) * 1.2,
     };
+    if (!side && this.edge !== 1) u.dr = 1 / this.edge;
     if (extra) Object.assign(u, extra, { k });
     (side ? this.dfn : this.att).push(u);
     if (this.rec && !this.rec.kindIx.has(k.key)) {

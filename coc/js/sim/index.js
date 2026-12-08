@@ -18,65 +18,109 @@ export function trophies(stars, pct) {
 
 const ANGLES = 8;
 const angleOf = (i) => (i / ANGLES) * Math.PI * 2 + Math.PI / 8;
+const DEFAULT_SCOUT = 0.5;
 
-// One attack on a prepared base. o: { army, angle, seed, jitter, record, wallCost }
+// One attack on a prepared base. o: { army, angle, seed, jitter, edge, v, record, wallCost }
+// `v` overrides parts of the army's plan shape (see plans.js).
 export function attack(base, o = {}) {
   const army = ARMIES[o.army] || ARMIES.lalo;
   const angle = o.angle ?? 0;
-  const bt = new Battle(base, { seed: o.seed || 1, record: !!o.record, wallCost: o.wallCost });
-  const r = bt.run(makePlan(army, { angle, jitter: o.jitter }));
-  return { army: army.id, angle, seed: o.seed || 1, stars: r.stars, pct: r.pct, time: r.time, end: r.end, trophies: trophies(r.stars, r.pct), stats: r.stats, replay: r.replay };
+  const bt = new Battle(base, { seed: o.seed || 1, record: !!o.record, wallCost: o.wallCost, edge: o.edge ?? army.edge });
+  const r = bt.run(makePlan(army, { angle, jitter: o.jitter ?? army.jitter, v: o.v }));
+  return { army: army.id, angle, v: o.v || null, seed: o.seed || 1, stars: r.stars, pct: r.pct, time: r.time, end: r.end, trophies: trophies(r.stars, r.pct), stats: r.stats, replay: r.replay };
 }
 
-// One attack on a layout. With no angle given, the attacker scouts: every side is tried and
-// the best one for the attacker is kept.
+// Scouting: the ways this army can attack this base, best first. Every side is rehearsed once
+// with the army's own plan shape, then its alternative shapes on the two best sides.
+// Rehearsals use their own seeds, so the attack that follows does not repeat one exactly.
+export function scout(base, army, o = {}, onStep) {
+  const cache = (base._scout ||= new Map());
+  const key = `${army.id}|${o.jitter ?? ''}|${o.edge ?? ''}|${o.seed || 1}`;
+  if (cache.has(key)) return cache.get(key);
+  const seed0 = (o.seed || 1) * 7919;
+  const rehearse = (angle, v, i) => {
+    const r = attack(base, { army: army.id, angle, v, seed: seed0 + i * 13 + 5, jitter: o.jitter, edge: o.edge });
+    if (onStep) onStep();
+    return { angle, v, stars: r.stars, pct: r.pct, trophies: r.trophies };
+  };
+  const better = (a, b) => b.trophies - a.trophies || b.pct - a.pct;
+  const list = [];
+  for (let i = 0; i < ANGLES; i++) list.push(rehearse(angleOf(i), null, i));
+  list.sort(better);
+  const shapes = army.shapes || [];
+  if (shapes.length) {
+    const top = list.slice(0, 2);
+    top.forEach((p, a) => shapes.forEach((v, k) => list.push(rehearse(p.angle, v, 100 + a * 10 + k))));
+    list.sort(better);
+  }
+  cache.set(key, list);
+  return list;
+}
+export const scoutCost = (army) => ANGLES + 2 * (army.shapes || []).length;
+
+// Which scouted plan the attacker goes with. skill 1 always takes the best, skill 0 takes any
+// with equal chance; in between, each step down the ranking is (1 - skill) times as likely.
+// u in [0, 1) selects along that distribution.
+export function choosePlan(list, skill, u) {
+  const q = 1 - skill;
+  if (q <= 0) return list[0];
+  const w = list.map((_, r) => q ** r);
+  let x = u * w.reduce((s, y) => s + y, 0);
+  for (let r = 0; r < list.length; r++) {
+    x -= w[r];
+    if (x <= 0) return list[r];
+  }
+  return list[list.length - 1];
+}
+
+// One attack on a layout. With no angle given, the attacker scouts and takes the best plan found.
 export function simulate(layout, o = {}) {
   const base = buildBase(layout, { cfg: o.cfg, village: o.village });
   if (o.angle !== undefined && o.angle !== null) return attack(base, o);
-  let best = null;
-  for (let i = 0; i < ANGLES; i++) {
-    const r = attack(base, { ...o, angle: angleOf(i), record: false });
-    if (!best || r.trophies > best.trophies || (r.trophies === best.trophies && r.pct > best.pct)) best = r;
-  }
-  return o.record ? attack(base, { ...o, angle: best.angle }) : best;
+  const army = ARMIES[o.army] || ARMIES.lalo;
+  const best = scout(base, army, { jitter: o.jitter, edge: o.edge, seed: o.seed })[0];
+  return attack(base, { ...o, angle: best.angle, v: best.v });
 }
 
-// Many attacks by every army from every side. o: { cfg, perArmy, armies, jitter, seed }
+// Many attacks by every army, each scouted first. o: { cfg, village, perArmy, armies, jitter,
+// scout, edge, skill: { armyId: { jitter, scout, edge } }, seed }
 export function stress(layout, o = {}, onProgress) {
   const t0 = Date.now();
   const base = buildBase(layout, { cfg: o.cfg, village: o.village });
   const list = (o.armies || Object.keys(ARMIES)).map((id) => ARMIES[id]);
-  const per = Math.max(1, o.perArmy || 12);
-  const total = list.length * per;
+  const per = Math.max(1, o.perArmy || 8);
+  const total = list.reduce((s, a) => s + scoutCost(a) + per, 0);
   let done = 0;
+  const step = () => {
+    done++;
+    if (onProgress && done % 2 === 0) onProgress(done / total);
+  };
   const rows = [];
   for (const army of list) {
+    const own = o.skill?.[army.id] || {};
+    const jitter = own.jitter ?? o.jitter ?? army.jitter;
+    const skill = own.scout ?? o.scout ?? army.scout ?? DEFAULT_SCOUT;
+    const edge = own.edge ?? o.edge ?? army.edge;
+    const plans = scout(base, army, { jitter, edge, seed: o.seed }, step);
     let stars = 0;
     let pct = 0;
     let three = 0;
     let tr = 0;
     let worst = null;
-    const sides = Array.from({ length: ANGLES }, () => ({ n: 0, tr: 0 }));
     for (let i = 0; i < per; i++) {
-      const a = i % ANGLES;
+      const plan = choosePlan(plans, skill, (i + 0.5) / per);
       const seed = (o.seed || 1) * 1000 + i * 7 + 1;
-      const r = attack(base, { army: army.id, angle: angleOf(a), seed, jitter: o.jitter });
+      const r = attack(base, { army: army.id, angle: plan.angle, v: plan.v, seed, jitter, edge });
       stars += r.stars;
       pct += r.pct;
       tr += r.trophies;
       if (r.stars === 3) three++;
-      sides[a].n++;
-      sides[a].tr += r.trophies;
-      if (!worst || r.trophies > worst.trophies || (r.trophies === worst.trophies && r.pct > worst.pct)) worst = { angle: r.angle, seed, trophies: r.trophies, stars: r.stars, pct: r.pct };
-      done++;
-      if (onProgress && done % 2 === 0) onProgress(done / total);
+      if (!worst || r.trophies > worst.trophies || (r.trophies === worst.trophies && r.pct > worst.pct)) worst = { angle: r.angle, v: r.v, seed, trophies: r.trophies, stars: r.stars, pct: r.pct };
+      step();
     }
-    // a scouting attacker picks the weakest side: also report the average over the worst side only
-    let weak = 0;
-    for (const s of sides) if (s.n) weak = Math.max(weak, s.tr / s.n);
-    rows.push({ id: army.id, name: army.name, share: army.share, stars: stars / per, pct: pct / per, three: three / per, trophies: tr / per, weakSide: weak, legend: army.legend, worst });
+    rows.push({ id: army.id, name: army.name, share: army.share, stars: stars / per, pct: pct / per, three: three / per, trophies: tr / per, legend: army.legend, worst, scouted: plans[0] });
   }
   const w = rows.reduce((s, r) => s + r.share, 0) || 1;
-  const overall = { trophies: rows.reduce((s, r) => s + r.trophies * r.share, 0) / w, weakSide: rows.reduce((s, r) => s + r.weakSide * r.share, 0) / w };
+  const overall = { trophies: rows.reduce((s, r) => s + r.trophies * r.share, 0) / w };
   return { n: total, ms: Date.now() - t0, overall, rows };
 }

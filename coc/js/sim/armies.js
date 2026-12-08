@@ -10,9 +10,15 @@ const real = (id) => {
   return { share: k?.share || 0, legend: { stars: v.avgStars || 0, pct: v.avgDestruction || 0, three: v.threeStarRate || 0 } };
 };
 
+// jitter, scout and edge are fitted (tools/calib/fit.mjs) so that results on the calibration bases
+// match the real Legend League figures; see "Calibration" in docs/SIMULATOR.md.
+//   jitter 0-1  execution error: delays, misplaced drops, a less-than-best opener
+//   scout 0-1   how reliably the attacker picks the best of the plans rehearsed (index.js)
+//   edge        attackers take 1/edge of all damage: stands in for player skill the script lacks
 export const ARMIES = {
   lalo: {
     id: 'lalo', name: 'Balloon Squad LaLo', legendId: '4000199_4000188', plan: 'lalo',
+    jitter: 0.45, scout: 0.8, edge: 1.25,
     summary: '16 Balloon Squads, Ice Hound, 3 Inferno Dragons, Sky Wagon (Dragon, Ice Hound); 3 Earthquake, 3 Freeze, 2 Totem, Poison, Overgrowth, 4 Haste',
     heroes: {
       warden: { hero: 'Grand Warden', gear: ['Eternal Tome', 'Life Gem'], pet: 'Sneezy', air: true },
@@ -23,6 +29,7 @@ export const ARMIES = {
   },
   bowlers: {
     id: 'bowlers', name: 'Super Bowler smash', legendId: '4000080_4000135', plan: 'smash',
+    jitter: 0.45, scout: 0.8, edge: 1.2,
     summary: '5 Super Bowlers, 5 Healers, 2 Ice Golems, 3 Super Wall Breakers, Troop Launcher (Balloon, Super Valkyrie, Super Yeti); 3 Rage, 3 Invisibility, 2 Freeze, Totem, Poison',
     heroes: {
       king: { hero: 'Barbarian King', gear: ['Spiky Ball', 'Snake Bracelet'], pet: 'Frosty' },
@@ -33,6 +40,7 @@ export const ARMIES = {
   },
   dragons: {
     id: 'dragons', name: 'Dragons and Dragon Riders', legendId: '4000008-4000065_4000188', plan: 'dragons',
+    jitter: 0.6, scout: 0.2, edge: 1,
     summary: '8 Dragons, 5 Dragon Riders, Ice Hound, 3 Rocket Balloons, Sky Wagon (Inferno Dragon, Ice Hound, 2 Balloons); 3 Earthquake, 2 Freeze, 4 Totem, Rage, Overgrowth',
     heroes: {
       queen: { hero: 'Archer Queen', gear: ['Giant Arrow', 'Action Figure'], pet: 'Frosty' },
@@ -43,6 +51,7 @@ export const ARMIES = {
   },
   bowlwagon: {
     id: 'bowlwagon', name: 'Super Bowlers with Sky Wagon', legendId: '4000080_4000188', plan: 'bowlwagon',
+    jitter: 0.35, scout: 0.4, edge: 1,
     summary: '7 Super Bowlers, 5 Healers, Ice Golem, Super Wall Breaker, Ruin Witch, Apprentice Warden, Sky Wagon (Super Valkyrie, Super Yeti, Balloon); 3 Rage, 3 Totem, Revive',
     heroes: {
       warden: { hero: 'Grand Warden', gear: ['Eternal Tome', 'Heroic Torch'], pet: 'Poison Lizard' },
@@ -53,6 +62,7 @@ export const ARMIES = {
   },
   barch: {
     id: 'barch', name: 'Barch Squad spam', legendId: '4000195', plan: 'spam',
+    jitter: 0.7, scout: 1, edge: 1.1,
     summary: '23 Barch Squads (15 Barbarians and 15 Archers each), 11 Earthquakes; no siege machine or Clan Castle',
     heroes: {
       queen: { hero: 'Archer Queen', gear: ['Giant Arrow', 'Action Figure'], pet: 'Frosty' },
@@ -63,6 +73,7 @@ export const ARMIES = {
   },
   throwers: {
     id: 'throwers', name: 'Throwers with Troop Launcher', legendId: '4000132_4000135', plan: 'throwers',
+    jitter: 0.45, scout: 0.4, edge: 1.2,
     summary: '8 Throwers, 5 Healers, 3 Ruin Witches, Ice Golem, 2 Super Wall Breakers, 2 Balloons, 2 Super Barbarians, Headhunter, Troop Launcher (2 Ice Golems, 2 Rocket Balloons); 3 Earthquake, 4 Totem, Freeze, Invisibility, Poison',
     heroes: {
       queen: { hero: 'Archer Queen', gear: ['Magic Mirror', 'Action Figure'], pet: 'Unicorn' },

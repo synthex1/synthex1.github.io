@@ -9,7 +9,7 @@ Open `coc/index.html` through any static file server (it uses ES modules and a m
 - **Generate** — builds complete bases from the full TH19 inventory (97 buildings, 4 Hero Banners, 49 traps, 350 walls) in three styles, then tunes each one against the scoring engine.
 - **Edit** — tap to select, drag to move, draw and erase walls, place unplaced buildings, turn directional defences, rotate or mirror the whole base. Undo and redo throughout.
 - **Analyze** — an overall score, its parts, a pressure test per army type with the attacker's best side, and findings you can tap to highlight on the map.
-- **Attack** — a unit-level battle simulator. Runs one attack by a real Legend League army with a replay you can scrub, or a stress test of every army from every side, against your own building levels and your choice of Guardian, defending heroes, Clan Castle troops and defence modes.
+- **Attack** — a unit-level battle simulator. Runs one attack by a real Legend League army with a replay you can scrub, or a stress test in which every army scouts the base and attacks it several times, against your own building levels and your choice of Guardian, defending heroes, Clan Castle troops and defence modes.
 - **Build** — a step-by-step checklist for copying the base into the game by hand, one building type at a time. There is no way to import a layout into the game from outside it.
 - **Saved** — layouts are stored in the browser; a copyable base code, JSON and a picture move them elsewhere.
 
@@ -32,7 +32,7 @@ Use it to compare bases with each other. Real attack results will differ.
 
 ## The battle simulator
 
-The Attack tab simulates every troop, hero, pet, spell, defence, trap and wall in 0.1 s steps, using the game's stat tables (`data/game.js`), the owner's exported levels (`data/village.js`) and the mechanics notes in `docs/research/`. Six armies are modelled: Balloon Squad LaLo, Super Bowler smash, Dragons with Dragon Riders, Super Bowlers with a Sky Wagon, Barch Squad spam and Throwers with a Troop Launcher. Together they make up about 72 % of Legend attacks on Town Hall 19. The attacker follows a scripted plan. Results are not yet calibrated against real Legend outcomes, so read them as a comparison between bases and settings, not as a forecast. `docs/SIMULATOR.md` describes the model and lists what is approximate.
+The Attack tab simulates every troop, hero, pet, spell, defence, trap and wall in 0.1 s steps, using the game's stat tables (`data/game.js`), the owner's exported levels (`data/village.js`) and the mechanics notes in `docs/research/`. Six armies are modelled: Balloon Squad LaLo, Super Bowler smash, Dragons with Dragon Riders, Super Bowlers with a Sky Wagon, Barch Squad spam and Throwers with a Troop Launcher. Together they make up about 72 % of Legend attacks on Town Hall 19. The attacker follows a scripted plan and, in a stress test, first rehearses every side and mostly attacks where the rehearsal went best. Each army's play is calibrated so that its average stars, destruction and three-star rate on generated max-level bases match the real Legend I figures (within about 0.1 stars and 3 points, checked on bases the fit never saw). Part of that calibration is an explicit allowance for player skill the scripts lack, and it holds for Legend I only, so read results as a comparison between bases and settings rather than a forecast for one base. `docs/SIMULATOR.md` describes the model and lists what is approximate.
 
 ## Data
 

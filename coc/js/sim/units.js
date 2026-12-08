@@ -15,6 +15,7 @@ import { DT, rectDist, clampMap } from './common.js';
 import { MAP, cellOf } from './nav.js';
 
 const REACH = 0.15; // slack added to attack ranges so units do not jitter at the edge
+const HEALER_SWITCH = 5; // tiles within which a Healer whose charge is at full health turns to a hurt friend
 const RETARGET_PAUSE = 0.2; // seconds a unit holds no target after its target is destroyed
 
 export function retarget(bt, u) {
@@ -245,6 +246,20 @@ function healer(bt, u) {
     }
     tg = u.tgt = best;
     if (!tg) return;
+  } else if (tg.hp >= tg.max && t >= u.lookAt) {
+    // her charge is at full health: turn to a hurt friend in the same group, if there is one
+    u.lookAt = t + 1;
+    let best = null;
+    let bs = HEALER_SWITCH;
+    for (const a of bt.att) {
+      if (!a.alive || a.fly || a.k.noHeal || a === u || a.hp >= a.max * 0.9 || a.max < 1500) continue; // not for chaff
+      const d = Math.hypot(a.x - tg.x, a.y - tg.y);
+      if (d < bs) {
+        bs = d;
+        best = a;
+      }
+    }
+    if (best) tg = u.tgt = best;
   }
   const d = Math.hypot(tg.x - u.x, tg.y - u.y);
   if (d > k.range) {

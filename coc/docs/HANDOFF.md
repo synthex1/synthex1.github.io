@@ -13,9 +13,9 @@ not need to be live on the GitHub Pages site. Do not open a pull request unless 
 ## Agreed plan ("Option B, calibrated with Legend data, checked with C")
 1. Unit-level tick simulator + the two most-used Legend armies + replay view.  <- done 8 Dec 2026
 2. Four more armies (six in all, about 72 % of Legend attacks covered).  <- done 8 Dec 2026
-3. Attack-plan search, and calibration against per-army Legend results (`data/legend-th19.js`).  <- next
-4. Free-form (non-grid) base search with the simulator as the only judge. Guardian choice, crafted
-   defence, Spell Tower modes, X-Bow / Multi-Gear / Inferno modes, Hall type and defensive Clan Castle
+3. Attack-plan search, and calibration against per-army Legend results (`data/legend-th19.js`).  <- done 8 Dec 2026
+4. Free-form (non-grid) base search with the simulator as the only judge.  <- next
+   Guardian choice, crafted defence, Spell Tower modes, X-Bow / Multi-Gear / Inferno modes, Hall type and defensive Clan Castle
    are search variables, not inputs.
 5. Validation loop with the owner's real results: 4 layout preset slots for friendly challenges (24 h
    cooldown after edits), clanmates attack them with Legend armies, owner records army / stars / %.
@@ -31,19 +31,19 @@ before a session ends or is compacted (owner's standing request).
 - `data/village.js` — the owner's exported levels (8 Dec 2026). Nearly max; see below.
 - `tools/trim-data.py` — regenerates the two data files from fresh upstream clones.
 - `docs/research/` — research notes with sources and confidence tags. `th19-meta.md` is the main one.
-- `js/sim/` — the battle simulator (steps 1 and 2). Architecture, assumptions and known gaps: `docs/SIMULATOR.md`.
+- `js/sim/` — the battle simulator (steps 1 to 3). Architecture, assumptions, calibration and known gaps: `docs/SIMULATOR.md`.
+- `tools/calib/` — the calibration tools (Node, worker threads). See "State after step 3".
 - `docs/research/mechanics-{defence,attack-troops,heroes}.md` — the spec sheets the simulator was
   written from. Re-read the relevant one before adding an army.
-- The app's **Attack** tab runs one attack with a replay, or a stress test of every army from
-  every side, with the defensive settings as dropdowns.
+- The app's **Attack** tab runs one attack with a replay, or a stress test in which every army
+  scouts the base and then attacks it 8 times (24 on "Long"), with the defensive settings as dropdowns.
 - Neither upstream data repo declares a licence. The trimmed copies hold numbers only. Mention this
   before anything is merged to the public site.
 
 ## State after step 2
 - Six armies run end to end (`js/sim/armies.js`, `plans.js`): Balloon Squad LaLo, Super Bowler smash,
   Dragons + Dragon Riders, Super Bowlers + Sky Wagon, Barch Squad spam, Throwers + Troop Launcher.
-- Uncalibrated results against the real figures are in the table in `docs/SIMULATOR.md`.
-  In short: the two air armies are close to real (LaLo 2.08★ / 85 % against 2.23 / 90; Dragons
+- Before calibration (step 3 has since fitted them): the two air armies are close to real (LaLo 2.08★ / 85 % against 2.23 / 90; Dragons
   2.23 / 91 against 2.13 / 85). The four ground armies get their two stars but stop at 70–79 %
   against a real 75–87 % and almost never three-star (real 13–33 %).
 - Plans share three scripts: `AirRaid` (LaLo, Dragons), `Smash` (both Bowler armies, Throwers) and
@@ -57,29 +57,63 @@ before a session ends or is compacted (owner's standing request).
   `mechanics-heroes.md`.
 - The next kinds by share, if more coverage is wanted, are each under 5 % of attacks; look them up
   with `LEGEND.kinds` in `data/legend-th19.js`.
-- The v1 scorer (`js/analyze.js`) still drives the generator and the Analyze tab. It is not yet
-  replaced by the simulator; that happens in step 4.
-- The Attack tab's stress test is 8 attacks per army (one per side), 24 on "Long".
 
-## Which league (raised 8 Dec 2026)
-- The owner is in **Legend III** and cares most about that league. The only real per-army results
-  are (mostly) Legend I, and the source publishes no split by league.
-- Proposed to the owner, not yet confirmed: calibrate the attacker model in step 3 with
-  `league: 'legend1'` against the Legend I figures, then run the base search in step 4 with
-  `league: 'legend3'`. The modifiers themselves are exact for every league (`LEAGUES` in `stats.js`).
-- What Legend III lacks is the army mix and attacker skill. The owner's own defence log (24
-  defences a week in Legend III: army, stars, percentage) is the best source; it was offered as an
-  early start on step 5. Never send the player tag to an outside service without asking.
+## State after step 3
+- **Scouting.** `scout()` in `js/sim/index.js` rehearses each army from eight sides, `choosePlan()`
+  picks by scouting skill, `stress()` reports per army and overall. `overall.weakSide` is gone
+  (sides are now chosen by the attacker, not swept).
+- **Plan shapes.** Every plan reads its numbers from `this.v` (`SHAPE` per class in `plans.js`,
+  overridable per army with `shape`, alternatives in `shapes`, per attack with `o.v`). No army
+  defines `shape` or `shapes` yet; the hooks are there.
+- **Ground plans reworked** (`Smash`): Queen, Healers, Warden and Duke go in just behind the main
+  pack; only the King and flank troops take the flank. Healers leave a full-health target
+  (`HEALER_SWITCH` in `units.js`). Spells and abilities fire on incoming fire (`Script.pressure`).
+- **Calibration.** Each army has fitted `jitter`, `scout`, `edge` in `armies.js`. `edge` (attackers
+  take `1/edge` of all damage) is an honest fudge for player skill the scripts lack; four armies
+  need 1.1–1.25, Dragons and Bowlers + Sky Wagon need none. Results, the held-out check and the
+  caveats are in `docs/SIMULATOR.md` under "Calibration". In short: all six armies land within
+  about 0.1★ and 3 points of destruction of the real Legend figures on bases the fit never saw;
+  Barch never three-stars (real 13 %).
+- **Tools** (`cd coc`, all use every core; bases are built at max level, Legend I unless told):
+  - `node tools/calib/make-bases.mjs` — regenerates `bases.json` (fitted on) and `holdout.json`.
+  - `node tools/calib/check.mjs [attacksPerArmyPerBase=16] [league]` — the armies as shipped
+    against real figures; `BASES=holdout` for the held-out set. About 1.5 min per set.
+  - `[EDGE=1,1.2] [JITTER=0.2,0.45] [VERBOSE=1] node tools/calib/fit.mjs [armies|all] [runsPerPlan=3] [league]`
+    — grid fit of jitter × scout × edge; prints `FIT {...}`. About 15 s per (army, edge, jitter).
+  - `node tools/calib/grid.mjs <armies> '<json list of shapes>' [jitter]` — compares plan shapes
+    over 8 sides × 6 bases. `node tools/calib/tune.mjs <army> [passes] [seedsPerSide]` — coordinate
+    search over shape numbers (found nothing worth keeping for the Bowler smash).
+- **Refit when** a plan, an army, unit mechanics or `ASSUMPTIONS` change: run `check.mjs` first;
+  if an army has drifted, run `fit.mjs` for it and update `armies.js` and the table in
+  `docs/SIMULATOR.md`.
+- A stress test in the app is now 96 battles, about 17–22 s on a desktop core; slower on a phone.
+- The v1 scorer (`js/analyze.js`) still drives the generator and the Analyze tab; step 4 replaces it.
 
-## Ideas held for step 3
-- Fit `jitter`, `balloonFirst`, `wallCost` and the other `ASSUMPTIONS` per army against the real
-  figures; the Legend data also has three-star rates, which the sim currently under-shoots for the
-  ground armies.
-- Replace fixed script choices (side, flank width, hero placement, spell timing, Earthquake spots)
-  with a small search per base. The flank heroes in `Smash` often die early, which a search over
-  flank position would fix.
-- Barch: real players get more from the 11 Earthquakes and the hero abilities than the script does.
-- Speed matters from here on: profile nav floods and nearest-target scans before running searches.
+## Which league (settled 8 Dec 2026)
+- The owner is in **Legend III** and cares most about that league: "if data is lacking for it then
+  perhaps we should lead with legend 1". The only real per-army results are (mostly) Legend I,
+  and the source publishes no split by league.
+- Agreed: calibrate with `league: 'legend1'` (done), search bases in step 4 with `league: 'legend3'`.
+- **Problem found in step 3, to raise before step 4 starts:** with attackers calibrated to Legend I
+  skill, the softer Legend III modifiers push one generated base from 30.8 to 35.5 trophies per
+  defence, and the Thrower army three-stars it every time. Near that ceiling the search has little
+  to tell bases apart. Real Legend III attackers are weaker than Legend I attackers, by an unknown
+  amount. Options, best first: (a) the owner's Legend III defence log (army, stars, percentage for
+  a week or two of defences) to refit `jitter` / `scout` / `edge` for Legend III; (b) search under
+  Legend I modifiers, where the attackers are calibrated, and report the winners under Legend III
+  as well; (c) assume Legend III results equal Legend I results and refit to that.
+- Never send the player tag to an outside service without asking.
+
+## Ideas held for step 4
+- Speed first: a candidate base costs 96 battles (about 20 s on one core). Profile the nav floods
+  and nearest-target scans; consider fewer rehearsals (four sides, then the neighbours of the best)
+  and early stopping of hopeless candidates. Node worker threads are already set up in
+  `tools/calib/pool.mjs`; in the app, several Web Workers.
+- Search at max levels or the owner's levels? The owner's are nearly max; use theirs.
+- Free-form layouts: the editor already allows any placement; the search needs moves (shift a
+  building, swap two, move a wall run, re-draw a compartment) rather than the v1 grid styles.
+- Still untried on the attack side: alternative `shapes` per army (wider or narrower flank, Queen
+  walk side), per-base Earthquake choice for Barch, Totem placement to protect a Queen walk.
 
 ## Owner's village (from the export)
 97 buildings, 49 traps, 350 walls (286 L19, 64 L20): matches the inventory in `js/data.js`.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { construct } from '../js/generate.js';
-import { buildBase, attack, simulate, stress, trophies, ARMY_LIST, DEFAULT_CFG } from '../js/sim/index.js';
+import { buildBase, attack, simulate, stress, scout, choosePlan, trophies, ARMY_LIST, DEFAULT_CFG } from '../js/sim/index.js';
 import { Battle } from '../js/sim/battle.js';
 import { castSpell } from '../js/sim/spells.js';
 import { troop, heroKind, useAbility, barchSquad, SPELLS } from '../js/sim/roster.js';
@@ -286,14 +286,41 @@ test('the league setting scales both sides: defences up, attacking heroes down',
 
 test('stress test reports every army with sane numbers', () => {
   const r = stress(construct(4, 'offset'), { perArmy: 4 });
-  assert.equal(r.n, 4 * ARMY_LIST.length);
+  assert.equal(r.rows.length, ARMY_LIST.length);
+  assert.ok(r.n >= (8 + 4) * ARMY_LIST.length); // eight rehearsals and four attacks each, at least
   for (const row of r.rows) {
     assert.ok(row.stars >= 0 && row.stars <= 3 && row.pct > 0 && row.pct <= 100);
     assert.ok(row.legend.stars > 1.5 && row.share > 0.04);
-    assert.ok(row.worst && row.weakSide >= row.trophies - 1e-9);
+    assert.ok(row.worst && row.scouted && row.scouted.trophies >= 0);
   }
   assert.ok(r.overall.trophies > 0 && r.overall.trophies <= 40);
   assert.ok(DEFAULT_CFG.league === 'legend1');
   const one = simulate(construct(4, 'offset'), { army: 'lalo', seed: 9 });
   assert.ok(one.trophies >= 0);
+});
+
+test('scouting ranks plans and skill decides which is taken', () => {
+  const base = buildBase(construct(4, 'offset'), {});
+  const plans = scout(base, ARMIES.dragons, { seed: 2 });
+  assert.equal(plans.length, 8);
+  for (let i = 1; i < plans.length; i++) assert.ok(plans[i - 1].trophies >= plans[i].trophies);
+  assert.equal(scout(base, ARMIES.dragons, { seed: 2 }), plans); // cached on the base
+  for (const u of [0.01, 0.5, 0.99]) assert.equal(choosePlan(plans, 1, u), plans[0]);
+  assert.equal(choosePlan(plans, 0, 0.99), plans[7]);
+  assert.equal(choosePlan(plans, 0, 0.01), plans[0]);
+  assert.equal(choosePlan(plans, 0.5, 0.6), plans[1]); // weights 1, 1/2, 1/4, ...
+});
+
+test('the calibration edge scales damage taken by attackers only', () => {
+  const base = buildBase({ items: [{ t: 'th', x: 20, y: 20 }], walls: [] }, { cfg: { guardian: '', heroes: '', cc: 'empty' } });
+  const hurt = (edge) => {
+    const bt = new Battle(base, { seed: 1, edge });
+    const u = bt.spawn(troop('Balloon'), 5, 5, 0);
+    const hp = u.hp;
+    bt.hurt(u, 100, null);
+    return hp - u.hp;
+  };
+  assert.equal(hurt(1), 100);
+  assert.ok(Math.abs(hurt(1.25) - 80) < 1e-6);
+  for (const a of Object.values(ARMIES)) assert.ok(a.jitter >= 0 && a.jitter <= 1 && a.scout >= 0 && a.scout <= 1 && a.edge >= 1 && a.edge <= 1.5);
 });

@@ -658,7 +658,7 @@ async function replayWorst(row) {
   if (M.busy || !row.worst) return;
   M.busy = true; renderTab();
   const layout = S.board.toLayout();
-  const res = await runJob({ type: 'sim', layout, o: { army: row.id, angle: row.worst.angle, seed: row.worst.seed, cfg: M.cfg, record: true } });
+  const res = await runJob({ type: 'sim', layout, o: { army: row.id, angle: row.worst.angle, v: row.worst.v, seed: row.worst.seed, cfg: M.cfg, record: true } });
   M.busy = false;
   if (!res) { renderTab(); return; }
   M.army = row.id;
@@ -697,8 +697,8 @@ function tabSim(el) {
     <div class="cfg">${CFG_CHOICES.map((c) => `<label><span>${esc(c.label)}</span>${sel(c.key, c.options, M.cfg[c.key])}</label>`).join('')}</div>
     <details><summary>How to read this</summary><ul>
       <li>Every troop, hero, defence, trap and spell is simulated individually in tenth-of-a-second steps using the game's own stat tables and your exported levels.</li>
-      <li>The six armies are the most used in Legend League and make up about ${Math.round(ARMY_LIST.reduce((t, a) => t + a.share, 0) * 100)}% of attacks there. A stress test sends each one from all eight sides (three times each on Long).</li>
-      <li>The attacker follows a scripted plan for that army. Real players vary; the plans are being tuned so that results against known bases match Legend League averages.</li>
+      <li>The six armies are the most used in Legend League and make up about ${Math.round(ARMY_LIST.reduce((t, a) => t + a.share, 0) * 100)}% of attacks there. In a stress test each army first rehearses all eight sides, as a player scouting your base would, then attacks 8 times (24 on Long), mostly from the sides that rehearsed best.</li>
+      <li>The attacker follows a scripted plan for that army. How well each army is played (scouting, timing errors, and for some armies a survivability allowance for player skill the script lacks) is fitted so that results on test bases match Legend League averages. Read differences between bases, not single results.</li>
       <li>Still approximate: defending troops walk in straight lines, and several newer abilities use the wiki's description where the game data is silent. See the README for the list.</li>
     </ul></details>`;
   syncSimClock();
