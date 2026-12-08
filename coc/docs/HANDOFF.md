@@ -103,6 +103,22 @@ before a session ends or is compacted (owner's standing request).
   (c) fit to the owner's own Legend III defences on the owner's real layout, which removes the
   league, data-mix and generated-base problems at once.
 
+## In progress: rewriting the three weak scripts from real playbooks (owner asked, 8 Dec 2026)
+- Owner: "Actual player attack behaviour is needed for this simulator. Troop placement, order and
+  timing is make or break." The goal is `edge` 1 for every army.
+- `docs/research/attack-playbooks.md` holds the sourced playbooks. The three findings that matter:
+  the Super Bowler smash is a **Queen Charge, then Recall, then smash** (the 3 Invisibilities are
+  for the Queen; the Clan Castle carries Recall + Totem + Poison); the Thrower list with 3
+  Earthquakes uses the **Giant Arrow + Rocket Backpack snipe**, not Magic Mirror; every army is
+  staged **value first, funnel second, main army third**.
+- `node tools/calib/diagnose.mjs <army> [edge] [jitter] ['<shape json>'] [league] [verbose]` prints
+  why each attack fell short. Before the rewrite, at `edge` 1 every ground army lost its main
+  troops at 60–90 s with about 70 % done and the outside ring standing; spell timing, deployment
+  width and funnel delay alone did not change that.
+- Order of work: Bowlers (Queen Charge), Throwers (snipe list), LaLo (enter through the opener's
+  hole, waves, Tome at the core, early cleanup). After each: `diagnose.mjs`, then `fit.mjs` with
+  `EDGE=1`, update `armies.js` and the tables in `docs/SIMULATOR.md`.
+
 ## Which league (settled 8 Dec 2026)
 - The owner is in **Legend III** and cares most about that league: "if data is lacking for it then
   perhaps we should lead with legend 1". The only real per-army results are (mostly) Legend I,

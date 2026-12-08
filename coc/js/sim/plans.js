@@ -537,7 +537,7 @@ class Smash extends Script {
       this.drop(b, troop('Ice Golem'), this.side(b, 2));
       this.drop(b, troop('Balloon'), this.side(b, 0), 3);
     });
-    for (let i = 0; i < 5; i++) this.at(t0 + 1 + i * 0.15, (b) => this.pack.push(...this.drop(b, troop('Super Bowler'), this.side(b, (i - 2) * 1.4, 0.5))));
+    for (let i = 0; i < 5; i++) this.at(t0 + 1 + i * 0.15, (b) => this.pack.push(...this.drop(b, troop('Super Bowler'), this.side(b, (i - 2) * this.v.spread, 0.5))));
     this.at(t0 + 1.2, (b) => this.drop(b, siege('Troop Launcher'), this.side(b, 0, 3), 1, { cc: [troop('Balloon'), troop('Super Valkyrie'), troop('Super Yeti')] }));
     this.at(t0 + 1.6, (b) => {
       this.drop(b, troop('Valkyrie'), this.side(b, -1), 2);
@@ -773,7 +773,7 @@ class Spam extends Script {
 const AIR = { freezeScore: 1500, totemScore: 900, rageScore: 2200, wardenLoss: 0.07, princeAt: 12, hasteFrac: 0.4 };
 LaLo.SHAPE = { ...AIR, width: 11, totemGap: 14 };
 Dragons.SHAPE = { ...AIR, width: 9, totemGap: 9 };
-Smash.SHAPE = { flank: 4, lead: 3, queenAt: 6, kingAt: 10, kingNear: 99, rageFire: 1, totemFire: 800, freezeFire: 700, tomeFire: 1, tomeHp: 0, invisLoss: 0.07, invisFire: 0, invisBack: 0, dukeNear: 5 };
+Smash.SHAPE = { spread: 1.4, flank: 4, lead: 3, queenAt: 6, kingAt: 10, kingNear: 99, rageFire: 1, totemFire: 800, freezeFire: 700, tomeFire: 1, tomeHp: 0, invisLoss: 0.07, invisFire: 0, invisBack: 0, dukeNear: 5 };
 Spam.SHAPE = { arc: 0.72, gap: 6, kingNear: 7, wardenNear: 5 };
 
 export const PLANS = { lalo: LaLo, smash: Smash, dragons: Dragons, bowlwagon: BowlWagon, throwers: Throwers, spam: Spam };
