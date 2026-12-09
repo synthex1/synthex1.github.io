@@ -338,3 +338,82 @@ mean the "nearest building" model itself is wrong.
 
 The hitbox and footprint-edge lines are only 0.2 apart in u, closer than one drop can be read. So
 this run will not separate those two rules.
+
+### Test A, third run: results (9 Dec 2026)
+
+Clip `ScreenRecording_12-08-2026_22-39-44`. The owner zoomed in to 64.8 px between wall lines.
+That is past the grid finder's old pitch range (34-46), which locked onto two thirds of the real
+pitch (43.3). The fit is now done with the range (55, 75); shift (-16, 11), with 114 of 146 walls
+matching. **When a clip is zoomed in, widen the pitch range.** A wrong fit shows up as the inner
+walls landing in the wrong place while the outer corner still matches.
+
+Drop times come from the counter. The finger was held down and dragged right to left:
+1.44 (between 1.38 and 1.51), 1.54, 1.66, 1.79, 1.91, 2.02, 2.16, 2.27, 2.41 and 2.54 s.
+
+| Barbarian | Drop (i, j) | u = i - j | Prediction |
+|---|---|---|---|
+| 1-3 | (2.32, -0.40) | 2.72 | right tower under every rule |
+| 4 | (2.03, -0.01) | 2.03 | right |
+| 5, 6 | (1.89, 0.21) | 1.68 | right |
+| 7 | (1.60, 0.50) | 1.11 | right |
+| 8 | (1.20, 0.97) | 0.24 | centre: right; hitbox and edge: left |
+| 9 | (1.05, 1.22) | -0.17 | left |
+| 10 | (0.85, 1.56) | -0.71 | left |
+
+The row is i + j = 1.9 to 2.4, as planned. On i + j = 2.1 the flip lines are at:
+- centre: u = 0.02;
+- hitbox: u = 0.42;
+- edge: u = 0.62.
+
+**What happened.**
+- Barbarians 1-7 walked straight down the screen to the corner wall (5, 2) and were hitting it
+  when the clip ends (6.2 s).
+- The left-side Barbarians of the two earlier runs went for (5, 6) and (5, 5) instead.
+- The simulator, from Barbarian 1's drop, also takes the right tower and breaks (5, 2).
+- So the right-hand Barbarians took the right tower, as every rule says. This is the first time
+  any Barbarian has done so: a sanity check passed.
+- Barbarian 8, the one that separates the centre rule from the others, landed at 2.27 s. The
+  Hidden Tesla rose at about 2.65 s, so again it could not be read.
+- The Tesla rose when the first Barbarians had walked about 2 tiles, about 5 tiles from its
+  centre. That matches the 5-tile reveal distance.
+
+**Distance rule: stop here.** From this corner, the simulator's left-tower route breaks (5, 5) or
+(5, 4) and its right-tower route breaks (5, 3). The two routes differ by a wall or two, so even a
+clean run here cannot separate the rules. The rules differ by 0.3 tile at most. Keep the hitbox
+rule.
+
+### The crosshair marks the first troop's wall
+
+The orange crosshair that appears when the first troop lands is drawn on that troop's first
+target. When walls are in the way, that target is the wall it has decided to break. It appears
+0.1-0.2 s after landing, before the troop moves, and stays put. Checked in five clips:
+
+| Drop | First target | Crosshair (game's wall) | Simulator, as is (20 seeds) | Simulator, no random offset |
+|---|---|---|---|---|
+| Pilot / repeat P.E.K.K.A (-2.3, -0.4) | left tower | (5, 5) | (5, 6) x10, (5, 4) x5, (5, 2) x3, (5, 5) x1, (5, 3) x1 | (5, 6) |
+| Test B P.E.K.K.A (3.30, -0.62) | right tower | (6, 2) | (5, 2) x7, (7, 2) x6, (6, 2) x4, (8, 2) x3 | (6, 2) |
+| Run 1 Barbarian 1 (about (-2.5, 0.9)) | left tower | (5, 6) | (5, 6) x14, (5, 3) x3, (5, 5) x2, (5, 4) x1 | (5, 6) |
+| Run 2 Barbarian 1 (0.72, 2.57) | left tower | (5, 5) | (5, 6) x11, (5, 5) x6, (5, 4) x3 | (5, 6) |
+| Run 3 Barbarian 1 (2.32, -0.40) | right tower | (5, 2) | (5, 2) x10, (5, 3) x4, (8, 2) x3, (6, 2) x3 | (5, 2) |
+
+Simulator runs used `proto/walls5.mjs`, with defences switched off so the troop lives.
+
+- The game picks its wall the moment a troop lands, and always the same one.
+- The simulator varies by seed, because of the per-unit random offset in `groundStep`. Its most
+  common wall matches the game in 2 of 5 drops.
+- Planning the route from the exact drop point, with no offset, makes it deterministic and right
+  in 3 of 5. Both misses are at the left tower: it breaks (5, 6) where the game breaks (5, 5).
+
+**Correction to the Hidden Tesla evidence.** The pilot's crosshair sat on (5, 5) 0.2 s after
+landing, long before the Tesla appeared. So the pilot's wall was chosen for the left tower, and
+is not evidence of a Tesla switch. That argument is withdrawn.
+
+What remains:
+- **A switch happened.** In Test B and the pilot, the first building hit after the wall was the
+  Tesla, not the first target.
+- **When it happens.** Two explanations fit every recording so far: a switch when the Tesla
+  appears, or a new choice of target after breaking a wall.
+- **What points to the Tesla appearing.** Supercell's patch note on the retargeting delay when a
+  Hidden Tesla pops up, and the repeat's change of course at the moment the Tesla appeared.
+- **How to tell the two apart.** It needs a wall break with no Hidden Tesla nearby; this corner
+  cannot give one.

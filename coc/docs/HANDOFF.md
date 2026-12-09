@@ -58,31 +58,29 @@ recordings of real attacks (single-player map "Paper Map"). No automation of the
 plays and records, Claude reads the videos. `lab/README.md` has the method, results and the test
 sheet; `lab/vision.py` (grid from wall tops, alignment across clips) and `lab/bars.py`
 (health-bar tracking) are the tools; `lab/paper_map.json` is the map so far.
-State 9 Dec 2026 (after Test A again and Test B, see lab/README.md).
+State 9 Dec 2026 (after three Barbarian runs and Test B, see lab/README.md).
 
-Confirmed: a troop switches to a Hidden Tesla when it pops up, if it is now the troop's nearest
-target. Evidence:
-- Test B: the P.E.K.K.A first targeted the right tower; after the wall it hit the Tesla first;
-- the pilot and the repeat show the same pattern;
-- Supercell's patch note of 26 June 2022 mentions the retargeting delay when a Hidden Tesla pops up.
+Evidence:
+- **Hidden Tesla.** After breaking a wall, the troop hits the Hidden Tesla before its first
+  target. This happened in Test B and in the pilot. The simulator never does this.
+- **Why, not yet settled.** Either troops switch to a Hidden Tesla when it pops up, which
+  Supercell's 2022 patch note points to, or they choose a new target after breaking a wall.
+  Every recording so far fits both.
+- **Prototype.** `lab/proto/reveal_retarget.diff` switches troops to the Tesla when it pops up.
+  It reproduces Test B in 20 of 20 runs.
+- **Reveal distance.** About 5 tiles from the Tesla's centre in four readings. The simulator uses 6.
+- **Wall choice.** The game's crosshair marks the wall the first troop will break, as soon as it
+  lands. The simulator's most common wall matches the game in 2 of 5 drops, and varies by seed
+  because of the per-unit random offset (`u.ox*0.4`).
+  - Planning the route from the exact drop point gives 3 of 5 (`lab/proto/walls5.mjs`).
+  - Both misses are (5, 6) where the game breaks (5, 5), at the left tower.
+- **Distance rule.** No further progress from this corner. Keep the hitbox rule.
 
-The latest simulator (`claude/happy-faraday-vlbm91`) never does this: the right tower or the left
-tower is hit first in all 20 seeds of each drop. A prototype (`lab/proto/reveal_retarget.diff`,
-test script `lab/proto/testb.mjs`) gives Tesla first in 20 of 20 runs for Test B and 16 of 20 for
-the pilot drop.
-
-Strong lead: the Tesla reveals at about 5 tiles from its centre in three recordings; the
-simulator uses 6 (`revealR` in `js/sim/stats.js`).
-
-Still open:
-- the simulator breaks a different wall depending on the seed, because of the per-unit random
-  offset `u.ox*0.4`; the game always broke the same wall. Walls to match: (5, 5) for the pilot,
-  (6, 2) for Test B, (5, 5) for the Barbarians;
-- the distance rule: no new evidence, so keep the hitbox rule;
-- whether troops re-pick a target after breaking a wall when no Tesla is involved.
-
-None of these changes is in the simulator yet. Waiting on the owner's go-ahead to merge the latest
-branch into this one and apply them.
+Changes waiting on the owner's go-ahead, after merging the latest branch into this one:
+1. Switch to the Tesla when it pops up.
+2. Set the reveal distance to 5 tiles.
+3. Plan the route without the random offset.
+4. Then look at why the simulator prefers (5, 6) to (5, 5).
 
 ## Owner's village (from the export)
 97 buildings, 49 traps, 350 walls (286 L19, 64 L20): matches the inventory in `js/data.js`.
