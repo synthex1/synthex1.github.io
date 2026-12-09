@@ -59,7 +59,7 @@ export const ARMIES = {
   },
   bowlwagon: {
     id: 'bowlwagon', name: 'Super Bowlers with Sky Wagon', legendId: '4000080_4000188', plan: 'bowlwagon',
-    jitter: 0.35, scout: 0.4, edge: 1,
+    jitter: 0.35, scout: 0, edge: 1,
     summary: '7 Super Bowlers, 5 Healers, Ice Golem, Super Wall Breaker, Ruin Witch, Apprentice Warden, Sky Wagon (Super Valkyrie, Super Yeti, Balloon); 3 Rage, 3 Totem, Revive',
     heroes: {
       warden: { hero: 'Grand Warden', gear: ['Eternal Tome', 'Heroic Torch'], pet: 'Poison Lizard' },

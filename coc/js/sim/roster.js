@@ -325,6 +325,35 @@ const P = (name, extra) => troopKind(name, undefined, { ai: 'pet', pet: true, ho
 const booger = () =>
   customKind('a-booger', () => ({ name: 'Booger', hp: 2000, dps: 150, dmg: 150, cd: 1, range: 1.5, speed: 2, fly: true, air: true, ground: true, housing: 4, weight: 1, noTrigger: true, fight: true }));
 
+// Frosty's Frostmites: run at the nearest defence, jump walls, burst on it and frost what stands
+// within 2 tiles. Three every 8 s, twelve in a battle.
+const frostmite = () =>
+  customKind('a-frostmite', () => ({
+    name: 'Frostmite', hp: 450, dps: 15, dmg: 15, cd: 1, range: 0.5, speed: 3, fly: false, air: false, ground: true, housing: 1, weight: 0.5,
+    jump: true, prefer: ['def', 'any'], fight: false, suicide: true,
+    onHit: (bt, u, tg, tt) => {
+      const x = tt === 1 ? tg.cx : u.x;
+      const y = tt === 1 ? tg.cy : u.y;
+      for (const b of bt.B) {
+        if (!b.alive || rectDist(x, y, b) > 2) continue;
+        b.slowUntil = bt.t + A.frost.dur;
+        b.slowF = A.frost.f;
+      }
+    },
+  }));
+
+// Poison Lizard against defending troops and heroes: poison that builds to 140 damage a second,
+// 42 % off their movement and 55 % off their attack rate. Buildings take plain damage.
+const lizardHit = (bt, u, tg, tt) => {
+  if (tt !== 2 || !tg.alive) return;
+  if (bt.t - (tg.lizAt ?? -9) > 2) tg.liz0 = bt.t;
+  tg.lizAt = bt.t;
+  tg.slowUntil = Math.max(tg.slowUntil, bt.t + 2);
+  tg.slowF = 0.58;
+  tg.slowAtk = 0.45;
+  bt.hurt(tg, Math.min(140, 35 * (bt.t - tg.liz0 + 1)) * u.k.cd, u);
+};
+
 const PETS = {
   // does not fight while her hero lives; makes a Booger every 10 s, two at a time
   Sneezy: () =>
@@ -343,7 +372,19 @@ const PETS = {
     }),
   // an egg until her hero first falls; then both fight on, untouchable, for 8.5 s
   Phoenix: () => P('Phoenix', { splashR: 0.5, egg: true }),
-  Frosty: () => P('Frosty', { fight: true, near: 4.5, onHit: frostHit }),
+  Frosty: () =>
+    P('Frosty', {
+      fight: true, near: 4.5, onHit: frostHit,
+      onSpawn: (bt, u) => {
+        u.next = bt.t + 8;
+        u.mites = 0;
+      },
+      tick: (bt, u) => {
+        if (bt.t < u.next || u.mites >= 12 || bt.t < u.awayUntil) return;
+        u.next = bt.t + 8;
+        for (let i = 0; i < 3 && u.mites < 12; i++, u.mites++) bt.spawn(frostmite(), u.x + (bt.rng.float() - 0.5) * 1.5, u.y + (bt.rng.float() - 0.5) * 1.5, 0);
+      },
+    }),
   'Greedy Raven': () => P('Greedy Raven', { prefer: ['res', 'any'], near: 8, fav: 'res', favMul: 5, tether: 7 }),
   // rides on the hero for 40 s (untouchable), steering it onto defences; then fights beside it
   'Angry Jelly': () =>
@@ -358,7 +399,7 @@ const PETS = {
         }
       },
     }),
-  'Poison Lizard': () => P('Poison Lizard', { fight: true, aggro: 6.5, jump: true }),
+  'Poison Lizard': () => P('Poison Lizard', { fight: true, aggro: 6.5, jump: true, onHit: lizardHit }),
   // never fights: heals its hero 75 hp/s, or the most hurt friend near it once the hero is gone
   Unicorn: () =>
     P('Unicorn', {
@@ -691,7 +732,7 @@ const GEAR = {
       const lim = (p, v) => (v > 0 ? (45 - p) / v : v < 0 ? (-1 - p) / v : Infinity);
       const len = Math.min(lim(u.x, ux), lim(u.y, uy));
       alongLine(
-        bt, u.x, u.y, ux, uy, len, 1.5,
+        bt, u.x, u.y, ux, uy, len, A.backpackR,
         (b, along) => bt.later(along / 15, () => {
           if (b.hidden) b.hidden = false;
           bt.hit(b, 2150, null, 'spell');
@@ -702,7 +743,7 @@ const GEAR = {
       u.tgt = null;
       const ex = u.x + ux * len;
       const ey = u.y + uy * len;
-      bt.note('line', 'Rocket Backpack', +u.x.toFixed(1), +u.y.toFixed(1), { ux, uy, len, w: 1.5 });
+      bt.note('line', 'Rocket Backpack', +u.x.toFixed(1), +u.y.toFixed(1), { ux, uy, len, w: A.backpackR });
       bt.later(len / 15, () => {
         u.x = ex;
         u.y = ey;

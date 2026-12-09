@@ -390,3 +390,25 @@ test('scouting an army with a grid also rehearses plan variations and ranks them
   const again = attack(base, { army: 'bowlers', angle: plans[0].angle, v: plans[0].v, seed: 4 });
   assert.ok(again.pct > 0 && again.end);
 });
+
+test('pets: Frosty sends Frostmites that frost defences, Poison Lizard poisons and slows defenders', () => {
+  const layout = { items: [{ t: 'th', x: 34, y: 34 }, { t: 'cannon', x: 12, y: 5 }], walls: [] };
+  const frosty = play(layout, [[0, (b) => b.deploy(heroKind({ hero: 'Barbarian King', gear: ['Spiky Ball', 'Snake Bracelet'], pet: 'Frosty' }), 3, 5, 1)]], { time: 60 });
+  const pet = frosty.bt.att.find((u) => u.k.name === 'Frosty');
+  assert.equal(pet.mites, 12); // three every 8 s, twelve at most
+
+  const open = { items: [{ t: 'th', x: 34, y: 34 }], walls: [] };
+  const duel = (petName) => {
+    let foe;
+    play(open, [[0, (b) => {
+      b.deploy(heroKind({ hero: 'Grand Warden', gear: ['Eternal Tome', 'Heroic Torch'], pet: petName }), 5, 5, 1);
+      foe = b.spawn(troop('Golem'), 8, 5, 1);
+    }]], { time: 6 });
+    return foe;
+  };
+  const poisoned = duel('Poison Lizard');
+  const plain = duel('Unicorn');
+  assert.equal(poisoned.slowAtk, 0.45);
+  assert.equal(poisoned.slowF, 0.58);
+  assert.ok(poisoned.max - poisoned.hp > (plain.max - plain.hp) + 300);
+});

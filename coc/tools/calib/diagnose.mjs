@@ -7,6 +7,9 @@ import { Battle } from '../../js/sim/battle.js';
 import { makePlan } from '../../js/sim/plans.js';
 import { ARMIES } from '../../js/sim/armies.js';
 import { trophies } from '../../js/sim/index.js';
+import { ASSUMPTIONS } from '../../js/sim/stats.js';
+
+Object.assign(ASSUMPTIONS, JSON.parse(process.env.SET || '{}')); // SET='{"backpackR":2}' tries another assumption
 
 const [id = 'bowlers', edge = '1', jitter = '0.2', vjson = '{}', league = 'legend1', verbose = '1'] = process.argv.slice(2);
 const army = ARMIES[id];

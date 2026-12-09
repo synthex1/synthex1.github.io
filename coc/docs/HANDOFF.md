@@ -118,6 +118,14 @@ before a session ends or is compacted (owner's standing request).
     `plans.js`); when it was not, every Thrower setting was `undefined` and the army scored 96 %.
   - `node tools/calib/diagnose.mjs <army> [edge] [jitter] ['<shape json>'] [league] [verbose]`
     prints why each attack with the standard plan fell short.
+- **Equipment audit (9 Dec 2026, owner asked whether equipment could explain the gap).** All
+  heroes, equipment, pets and troops are at max level and match the research notes. Frostmites
+  and the Poison Lizard's poison were missing and are now modelled; that changed only Bowlers +
+  Sky Wagon (refitted, `scout` 0). **Open question for the owner: how wide is the Rocket
+  Backpack's burn?** Game table 1.5 tiles radius, wiki 4; it is worth 2.5–3.5 trophies per
+  attack to LaLo and Throwers (`SET='{"backpackR":4}' node tools/calib/diagnose.mjs lalo`). If
+  the answer is wide, set `ASSUMPTIONS.backpackR`, then refit all four armies that carry it
+  (LaLo, Dragons, Barch, Throwers).
 - Still open on the attack side: the 7-Bowler Sky Wagon list is played by real attackers as a
   Duke-opens-alone plan (not implemented; the old Smash already matches its results); LaLo wave
   sizes and Haste placement rest on thin sources; Dragons and Bowlers + Sky Wagon do not plan per

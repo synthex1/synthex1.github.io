@@ -33,6 +33,7 @@ export const ASSUMPTIONS = {
   lifeGemHeroes: true, // other heroes take up Life Gem aura capacity (25 each)
   superValkRage: 6, // s the rage dropped by a dying Super Valkyrie lasts
   frost: { dur: 2, f: 0.7 }, // Frosty / Ice Hound slow on what they hit
+  backpackR: 1.5, // Rocket Backpack: half-width of the burnt strip. Game table 1.5; the wiki says "Damage Area 4 tiles"
   barrelFlight: 0.8, // s a Sky Wagon barrel is in the air
   launcherSpeed: 14, // tiles/s of a Troop Launcher barrel
   electromiteCd: 1,

@@ -144,15 +144,15 @@ random, each set was run with two seeds:
 
 | Army | jitter | scout | Fit bases (seed 11, 61) | Held-out bases (seed 11, 61) | All 384 attacks | Real |
 |---|---|---|---|---|---|---|
-| Balloon Squad LaLo | 0.2 | 1 | 2.24★ 91 % 31 %; 2.16★ 87 % 28 % | 1.91★ 83 % 8 %; 2.10★ 87 % 26 % | 2.10★, 87 %, 23 % three-star | 2.23★, 90 %, 37 % |
-| Super Bowler smash | 0.2 | 1 | 2.13★ 85 % 15 %; 2.06★ 81 % 13 % | 2.01★ 79 % 6 %; 2.10★ 82 % 10 % | 2.08★, 82 %, 11 % | 2.18★, 87 %, 26 % |
-| Dragons and Dragon Riders | 0.6 | 0.2 | 2.08★ 88 % 22 %; 2.14★ 86 % 23 % | 2.04★ 87 % 26 %; 2.02★ 83 % 17 % | 2.07★, 86 %, 22 % | 2.13★, 85 %, 25 % |
-| Super Bowlers with Sky Wagon | 0.35 | 0.4 | 2.21★ 86 % 22 %; 2.14★ 84 % 16 % | 2.11★ 86 % 15 %; 2.26★ 87 % 28 % | 2.18★, 85 %, 20 % | 2.17★, 86 %, 24 % |
-| Barch Squad spam | 0.45 | 0.4 | 1.77★ 74 % 0 %; 1.74★ 74 % 0 % | 1.70★ 72 % 0 %; 1.70★ 73 % 0 % | 1.73★, 73 %, 0 % | 1.67★, 75 %, 13 % |
+| Balloon Squad LaLo | 0.2 | 1 | 2.07★ 88 % 23 %; 2.21★ 89 % 34 % | 2.00★ 83 % 14 %; 2.11★ 86 % 21 % | 2.10★, 87 %, 23 % three-star | 2.23★, 90 %, 37 % |
+| Super Bowler smash | 0.2 | 1 | 2.09★ 81 % 13 %; 2.08★ 84 % 10 % | 1.98★ 81 % 7 %; 2.11★ 83 % 15 % | 2.07★, 82 %, 11 % | 2.18★, 87 %, 26 % |
+| Dragons and Dragon Riders | 0.6 | 0.2 | 2.17★ 89 % 28 %; 2.07★ 86 % 22 % | 1.99★ 84 % 16 %; 2.05★ 86 % 19 % | 2.07★, 86 %, 21 % | 2.13★, 85 %, 25 % |
+| Super Bowlers with Sky Wagon | 0.35 | 0 | 2.17★ 86 % 18 %; 2.16★ 84 % 22 % | 2.20★ 86 % 21 %; 2.21★ 86 % 21 % | 2.19★, 86 %, 21 % | 2.17★, 86 %, 24 % |
+| Barch Squad spam | 0.45 | 0.4 | 1.79★ 74 % 0 %; 1.81★ 73 % 0 % | 1.60★ 71 % 0 %; 1.77★ 73 % 0 % | 1.74★, 73 %, 0 % | 1.67★, 75 %, 13 % |
 | Throwers with Troop Launcher | 0.2 | 0.4 | 2.16★ 84 % 22 %; 2.23★ 82 % 23 % | 2.09★ 79 % 9 %; 2.11★ 81 % 15 % | 2.15★, 81 %, 17 % | 2.20★, 87 %, 33 % |
 
-Weighted by usage the six armies take 27.2 trophies per defence over all runs (28.7 and
-27.4 on the fit bases, 25.6 and 27.2 on the held-out ones).
+Weighted by usage the six armies take 27.2 trophies per defence over all runs (27.6 and 27.9 on
+the fit bases, 25.9 and 27.5 on the held-out ones).
 
 How to read it:
 
@@ -176,6 +176,19 @@ How to read it:
   real players without planning.
 - Barch never three-stars in the simulator (real 13 %): its real results are more spread out than
   the script's. Its averages match.
+- **Equipment and levels were audited (9 Dec 2026, the owner asked).** Every attacking hero,
+  piece of equipment, pet and troop is at its maximum level, and every ability number matches
+  `docs/research/mechanics-heroes.md`. Two pets had been simplified against the attacker
+  (Frosty without Frostmites, Poison Lizard without its poison and slow); both are now
+  modelled. That did not move LaLo, the Super Bowler smash or Throwers (pooled results
+  unchanged), but it lifted Bowlers + Sky Wagon from 2.18★ to 2.30★, so that army's `scout` was
+  refitted from 0.4 to 0 (it now picks its side at random, like a player who does not scout).
+- **One equipment number is unsettled and matters: the width of the Rocket Backpack's burn.**
+  The game table says radius 1.5 tiles, the wiki's statistics table says 4, and for every other
+  piece of equipment the two agree. The simulator uses 1.5 (`ASSUMPTIONS.backpackR`). With 4, the
+  standard plans gain about 2.5 trophies (LaLo) to 3.5 (Throwers) per attack, which is the size
+  of the gap that remains for those two armies; Dragons and Barch carry it too and would then
+  need weakening. Ask the owner how wide the burn is in the game before changing it.
 
 **What the real figures cover.** The source (`kebas3/companion-meta`, `dist/job.mjs`) counts
 battle-log entries of type `legend`, `homeVillage` and `ranked` together and publishes no split.
@@ -217,7 +230,9 @@ Ordered roughly by how much they could matter.
    Totem stun, Ice Hound freeze radius, Poison ramp, Spiky Ball reach** are guesses (see `ASSUMPTIONS`).
 6. **Life Gem** is granted once per unit on entering the aura; it is not removed on leaving.
 7. **Apprentice Warden aura** is likewise a one-time +26 %.
-8. **Pets are simplified**: Frosty has no Frostmites, Poison Lizard no poison, Phoenix only the
+8. **Pets**: Frosty's Frostmites (three every 8 s, twelve a battle) frost what stands within 2
+   tiles of the defence they burst on, with the same guessed slow as Frosty's own hit; the Poison
+   Lizard's poison is assumed to build to its 140 damage a second over 3 s. Phoenix has only the
    revive. Angry Jelly, Spirit Fox, Sneezy and Greedy Raven follow the wiki description.
 9. **Defending troops** have no pathing (they jump walls in the game too, heroes and Clan Castle
    troops) and do not walk out of Poison.
@@ -266,5 +281,6 @@ determinism, armies end to end, target layers, defence preference, walls and Wal
 Earthquake stacking, Freeze and Overgrowth, single Inferno ramp, Spiky Tower, Monolith, Giant
 Arrow, automatic hero abilities, traps, Barch Squad splash resistance, Ruin Witch and rubble,
 Revive and Fire Heart, Revenge Deck, Earthquake Boots, Fireball, the Rage Gem aura against Rage,
+Frostmites and the Poison Lizard,
 the league setting on both sides, the stress-test report, scouting with plan variations and
 finals, Recall and redeploy, Monolith Arrow against units, and that no army uses `edge`.
