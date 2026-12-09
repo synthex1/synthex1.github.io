@@ -1,0 +1,51 @@
+diff --git a/coc/js/sim/battle.js b/coc/js/sim/battle.js
+index 1422985..939ee3e 100644
+--- a/coc/js/sim/battle.js
++++ b/coc/js/sim/battle.js
+@@ -338,6 +338,21 @@ export class Battle {
+     return best;
+   }
+ 
++  // PROTOTYPE: a revealed building pulls attackers for whom it is now the nearest choice.
++  onReveal(b) {
++    if (!globalThis.REVEAL_RETARGET) return;
++    for (const u of this.att) {
++      if (!u.alive || u.tt !== 1 || !u.tgt || u.tgt === b) continue;
++      const pref = u.pref || u.k.prefer || ['any'];
++      for (const cls of pref) {
++        const n = this.nearestBuilding(u.x, u.y, cls);
++        if (!n) continue;
++        if (n === b) { u.tgt = b; u.wallT = -1; u.atk = false; u.fieldOf = null; u.ramp = 0; this.note('pulled', u.i ?? 0); }
++        break;
++      }
++    }
++  }
++
+   // Nearest building an attacking unit would choose. cls: 'any' | 'def' | a building type key.
+   nearestBuilding(x, y, cls, skip) {
+     const t = this.t;
+diff --git a/coc/js/sim/stats.js b/coc/js/sim/stats.js
+index 89d5d45..a433060 100644
+--- a/coc/js/sim/stats.js
++++ b/coc/js/sim/stats.js
+@@ -369,7 +369,7 @@ function weaponFor(t, it, rec, L, e, cfg, m, lv, nth) {
+     case 'wt':
+       return { kind: 'shoot', name, rMin, rMax, ...both, dmg: dps * cd * LB, cd, splashR: 1, layer: true, proj: A.projFast };
+     case 'tesla':
+-      return { kind: 'shoot', name, rMin, rMax, ...both, dmg: dps * cd * LB, cd, proj: 0, revealR: 6, revealPct: 51 };
++      return { kind: 'shoot', name, rMin, rMax, ...both, dmg: dps * cd * LB, cd, proj: 0, revealR: globalThis.REVEAL_R ?? 6, revealPct: 51 };
+     case 'xbow': {
+       const mode = it.m || pickMode(cfg.xbow, nth, 'both', 'ground');
+       if (mode === 'ground') return { kind: 'beam', name, rMin, rMax, air: false, ground: true, dps: dps * LB };
+diff --git a/coc/js/sim/weapons.js b/coc/js/sim/weapons.js
+index 8799524..97eb670 100644
+--- a/coc/js/sim/weapons.js
++++ b/coc/js/sim/weapons.js
+@@ -326,6 +326,7 @@ export function updateWeapon(bt, b) {
+     if (bt.pct >= w.revealPct || bt.nearestUnit(0, b.cx, b.cy, 0, w.revealR, true, true)) {
+       b.hidden = false;
+       bt.note('reveal', b.i);
++      if (bt.onReveal) bt.onReveal(b);
+     } else return;
+   }
+   if (t < b.offUntil && w.kind !== 'release') {

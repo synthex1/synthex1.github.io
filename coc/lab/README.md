@@ -201,3 +201,118 @@ Older open questions, in order:
 2. Is "nearest" measured to the building's centre or to the edge of its hitbox? Needs a drop
    where the two answers differ by at least a tile, because positions are only good to ±0.3.
 3. Pin the ground offset (wall height on screen) to tighten every position.
+
+## Test A again and Test B (9 Dec 2026)
+
+One screen recording, sent as three clips:
+- `c`: 10 Barbarians, Test A again;
+- `b` then `a`: one P.E.K.K.A, Test B (clip `a` continues clip `b`).
+
+Grid fits: clip `c` has 39.8 px between wall lines and shift (-24, 19); clips `a` and `b` have
+38.3 px and shift (-25, 21).
+
+### Test A again: 10 Barbarians
+
+Drop times come from the card counter. The finger was held down, so one Barbarian landed every
+0.12 s: at about 0.15, 0.25, 0.36, 0.48, 0.60, 0.73, 0.86, 0.98, 1.10 and 1.23 s. Drop points
+are the deploy rings, fitted to an ellipse (about ±0.15 tile).
+
+| Barbarian | Drop (i, j) | u = i - j | Went |
+|---|---|---|---|
+| 1-4 | (0.72, 2.57) | -1.85 | left side |
+| 5 | (1.26, 2.40) | -1.14 | left side |
+| 6 | (1.62, 2.00) | -0.38 | left side |
+| 7 | (1.66, 1.99) | -0.33 | left side |
+| 8 | (1.80, 1.85) | -0.05 | left side |
+| 9 | (1.98, 1.66) | 0.32 | left side |
+| 10 | (2.60, 1.07) | 1.53 | straight down, towards the left side of the corner |
+
+The row came out at i + j = 3.3 to 3.7, a little lower than planned. On i + j = 3.66 the flip
+lines are at:
+- centre: u = 0.33;
+- 2 x 2 hitbox: u = 0.73;
+- footprint edge: u = 0.93.
+
+Barbarians 1-8 are left of every line, and 9 is on the centre line, so all nine say nothing new.
+
+Barbarian 10 is right of every line. It should have taken the right tower, by 0.26-0.37 tile of
+distance. It did not, but its timing rules it out as evidence:
+- it landed at 1.23 s;
+- the Hidden Tesla started to rise at about 1.5 s, before it had walked far;
+- once the Tesla is up, it is Barbarian 10's nearest building by more than a tile under every rule.
+
+With the reveal rule below, its walk is explained. So this run gives no new evidence on the
+distance rule, and the simulator's hitbox rule stays.
+
+All the Barbarians broke wall (5, 5): its purple bar sat centred over that wall. That is the same
+wall as the pilot P.E.K.K.A broke.
+
+### Test B: one P.E.K.K.A
+
+| | Game |
+|---|---|
+| Drop | Counter x1 to x0 between 1.41 and 1.53 s. Ring at (3.30, -0.62); planned (3.25, -0.25) |
+| First target | Right tower (the crosshair) |
+| Walk | Starts within about 0.2 s. Straight line to (5.5, 1.6), arriving at about 3.3 s (head track) |
+| Hidden Tesla | Starts rising between 2.46 and 2.56 s; first zap 2.96 s. The P.E.K.K.A is at about (4.4, 0.6) then: 5.1 tiles from the Tesla's centre |
+| Wall | (6, 2), hit from its top corner. Its purple bar sits centred over (6, 2) |
+| After the wall | Walks in along +j. Hits the Hidden Tesla, then the right tower, then the left tower |
+
+Where it stood at the wall gives a check on the health-bar method. The bar gives (5.72, 1.72), the
+head track gives (5.5, 1.64): they agree to 0.2 tile. So the bar-to-feet offset holds to about
+0.2 tile.
+
+From this drop, the right tower and the Tesla are both reached through (6, 2). So neither the
+wall nor the walk separates the two targets. What separates them is the first building hit after
+the wall: the Hidden Tesla, not the first target.
+
+### Simulator against the game
+
+Latest simulator code (`claude/happy-faraday-vlbm91`), same drops, 20 seeds each.
+
+Test B drop:
+- first target: right tower in every run, as in the game;
+- wall broken: (5, 2) in 7 runs, (7, 2) in 6, (6, 2) in 4, (8, 2) in 3. The game broke (6, 2);
+- first building hit after the wall: right tower in all 20. The game hit the Hidden Tesla.
+
+Pilot drop:
+- first target: left tower in every run, as in the game;
+- wall broken: (5, 6) in 10 runs, (5, 4) in 5, (5, 2) in 3, (5, 5) in 1, (5, 3) in 1. The game
+  broke (5, 5);
+- first building hit: left tower in all 20. The game hit the Hidden Tesla.
+
+**Prototype** (`proto/reveal_retarget.diff`, against that code; run with `proto/testb.mjs`).
+When a hidden building is revealed, any attacker that is on a building target switches to it if it
+is now that attacker's nearest choice.
+- Test B drop, reveal at 6 tiles: Tesla first in 20 of 20 runs; wall (6, 2) in 13, (5, 2) in 7.
+- Pilot drop, reveal at 5 tiles: Tesla first in 16 of 20 runs.
+
+Supercell's Home Village Changes post of 26 June 2022 lists: "Reduce the retargeting delay when
+entering Jump Spell and when Hidden Tesla pops up in front of troops." So the game does retarget
+when a Hidden Tesla pops up.
+
+**Reveal distance.** Three readings of how close the nearest troop was to the Tesla's centre when
+the Tesla started to rise:
+- Test B: about 5.1 tiles;
+- pilot repeat: about 5.1 tiles. The troop was first hurt with its feet 4.2 tiles away, about
+  0.45 s after the rise started;
+- Barbarians: about 4.8-5.0 tiles for the nearest one.
+
+The simulator reveals at 6 tiles (`revealR`), the value commonly quoted. All three readings say
+about 5 tiles from the centre, give or take 0.3.
+
+### Verdicts
+
+1. **Retarget on reveal: confirmed.** Three recordings and Supercell's patch note agree. The
+   simulator lacks it.
+2. **Reveal distance about 5 tiles from the centre, not 6.** A strong lead from three recordings.
+3. **Distance rule: no new evidence.** Keep the hitbox rule.
+4. **Which wall breaks.** The game is deterministic: the pilot and the repeat broke the same wall.
+   The simulator varies by seed, because of the per-unit random offset. Its route also slides
+   along the wall line, where the game walks straight to the wall's corner. This can be fixed and
+   checked against the recordings we already have:
+   - pilot and repeat: (5, 5);
+   - Test B: (6, 2);
+   - Barbarians: (5, 5).
+5. **Still unknown.** Whether troops also choose a new target after breaking a wall, with no
+   Hidden Tesla involved.
