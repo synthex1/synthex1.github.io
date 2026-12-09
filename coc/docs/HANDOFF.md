@@ -75,6 +75,12 @@ Evidence:
   - Planning the route from the exact drop point gives 3 of 5 (`lab/proto/walls5.mjs`).
   - Both misses are (5, 6) where the game breaks (5, 5), at the left tower.
 - **Distance rule.** No further progress from this corner. Keep the hitbox rule.
+- **Dragon runs (9 Dec evening).** A Dragon, which breaks no walls, switched to the Hidden Tesla
+  when it popped up nearer than its target. Another Dragon, whose target was more than a tile nearer,
+  did not switch. So: switch on pop-up, only if the Tesla is now the nearest.
+- **Balloon timing.** The first bomb lands 0.70 s after the Balloon stops over a new target (three
+  readings, ±0.03 s); later bombs come every 3.0 s. The simulator's `balloonFirst` (0.7 s) and
+  cooldown match; SIMULATOR.md can list it as measured.
 
 Changes waiting on the owner's go-ahead, after merging the latest branch into this one:
 1. Switch to the Tesla when it pops up.

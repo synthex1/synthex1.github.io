@@ -468,3 +468,63 @@ take:
 Each on its own walks straight down the screen, to its own wall, 6 u apart. A Barbarian that
 follows the first one walks diagonally across towards that one's wall. Both land at least 7 tiles
 from the Tesla, so both walk for about 1 s before it rises.
+
+## Dragon and Balloon runs (9 Dec 2026, evening)
+
+Four clips:
+- `23-15-34` (two clips): one Dragon per attack on Paper Map;
+- `23-14-07`: one Balloon on the easy single-player level "Payback";
+- `23-24-12`: one Balloon on the hard level "Raging Headache", with Freeze spells on the defences.
+
+### Dragons: does the Hidden Tesla pull only when it is nearer?
+
+**Where a flyer is.** A flyer is drawn high above its ground point, and no deploy ring was visible.
+Its ground position comes from where it stopped (Dragon range 2.5 tiles), so it is only good to about
+±0.5 tile. Grid fits: 38.8 px between wall lines, shift (-25, 20); and 41.4 px, shift (-22, 17).
+
+| | Dragon at spot 2 (above and right of the right tower) | Dragon at spot 1 (Test B spot) |
+|---|---|---|
+| First target (crosshair) | Right tower | Right tower |
+| Tesla starts to rise | 1.22 s | 3.42 s |
+| Dragon then, about | (9.2, 0.5), 5.0-5.4 tiles from the Tesla's centre | (5.2, 0.3), 5.0-5.6 tiles from the Tesla's centre |
+| Nearer at that moment | Right tower, by 1.2-1.4 tiles (any rule) | Tesla, by 0.15-0.2 tile (hitbox and edge rules); 1.0 (centre rule) |
+| What it did | Kept attacking the right tower (first hit 2.73 s) | Turned, flew to the Tesla and attacked it (first hit 5.58 s) |
+
+Verdicts:
+- **The pop-up itself causes the switch.** A Dragon breaks no walls, and it still switched.
+- **Only when the Tesla is nearer.** The Dragon that had the right tower nearer did not switch. This
+  is what the owner expected.
+- **Reveal distance.** Both readings fit about 5 tiles, as before. They are looser here because of
+  the flight height.
+- **Open: the next target.** After the right tower fell (about 5 s), the spot-2 Dragon went to the
+  red-and-silver cylinder at (12, 3), not the Tesla. By the position estimate the Tesla was about
+  0.4 tile nearer. Half a tile of error in the Dragon's position flips that, so this is not counted
+  against the "nearest building" rule. It may be worth a look with a ground troop.
+
+### Balloon bomb timing
+
+"Arrives" means the frame where the Balloon stops moving, from template tracking.
+
+| Run | Arrives over target | Damage lands | Delay |
+|---|---|---|---|
+| Easy level, Town Hall | 4.71 s | Town Hall collapses between 5.41 and 5.46 s | 0.73 s |
+| Easy level, Cannon | 12.52 s | Cannon collapses between 13.16 and 13.21 s | 0.67 s |
+| Hard level, frozen defence | 2.52 s | Purple bar appears at 3.21 s | 0.70 s |
+
+Later bombs on the hard-level defence:
+- bar steps at 3.21 s and 6.22 s, a 3.00 s interval;
+- destroyed at about 9.2 s by the third bomb.
+
+On the easy level the bomb can be seen:
+- it hangs under the basket after arrival;
+- it is let go about 0.45 s after arrival;
+- it lands about 0.25 s later, when the building collapses.
+
+Verdicts:
+- **First bomb: 0.70 s ± 0.03 after the Balloon stops.** The simulator's `balloonFirst` of 0.7 s
+  (the time from reaching a new target to the first damage) is right.
+- **Bomb interval: 3.0 s.** As in the game data.
+- **Retire the uncertainty.** `SIMULATOR.md` lists the Balloon first-drop delay as a guess. It can
+  be marked as measured.
+- **Not checked.** Whether the 3 s cooldown keeps running while the Balloon flies between targets.
+  Both flights in these clips took longer than 3 s.
