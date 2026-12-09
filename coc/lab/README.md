@@ -417,3 +417,35 @@ What remains:
   Hidden Tesla pops up, and the repeat's change of course at the moment the Tesla appeared.
 - **How to tell the two apart.** It needs a wall break with no Hidden Tesla nearby; this corner
   cannot give one.
+
+## Next tests (sent 9 Dec 2026, evening)
+
+**Does the Hidden Tesla pull only when it is nearer?** Use Balloons: they fly, so no wall break
+can be the reason for a switch. One Balloon per attack.
+
+- **Balloon 1 at (3.30, -0.62)**, the Test B spot.
+  - First target: the right tower. It is about 1 tile nearer than the left tower.
+  - Flying straight at it, the Balloon reaches 5 tiles from the Tesla's centre at about (4.7, 0.5).
+  - At that point the Tesla is 0.46 tile nearer than the right tower (hitbox distances).
+  - Switch-if-nearer predicts a turn to the Tesla.
+- **Balloon 2 at (9.0, -0.5)**, straight above the right tower, just below the trees.
+  - First target: the right tower, by at least 1.3 tiles.
+  - The Tesla pops up when the Balloon is at about (9.15, 0.5).
+  - There the right tower is 1.3 tiles nearer than the Tesla.
+  - Switch-if-nearer predicts no turn. Switch-always predicts a turn.
+
+Both runs also time the Balloon's bombs. The simulator's `balloonFirst` (0.7 s before the first
+bomb on a new target) is a guess, and `SIMULATOR.md` says it moves LaLo results a lot. Readings to
+take:
+- when the Balloon stops over its target;
+- when the target's purple bar first appears, which is the first bomb;
+- each later step of that bar, which gives the bomb interval (3 s in the game data).
+
+**Do Barbarians follow the first one?** Two Barbarians per attack, about 0.3 s apart:
+- one attack A then B, the next B then A;
+- A = (2.32, -0.40), where run 3's first Barbarian went for the corner wall (5, 2);
+- B = (-2.5, 0.9), where run 1's first Barbarian went straight down to (5, 6).
+
+Each on its own walks straight down the screen, to its own wall, 6 u apart. A Barbarian that
+follows the first one walks diagonally across towards that one's wall. Both land at least 7 tiles
+from the Tesla, so both walk for about 1 s before it rises.
