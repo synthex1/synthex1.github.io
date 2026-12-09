@@ -448,10 +448,17 @@ take:
     pops up while it is flying.
   - Spot 2: the Tesla pops up at about the time the Dragon stops. If it turns to the Tesla anyway,
     the rule is switch-always.
-- **Bomb timing.** Drop several Balloons together at the Balloon 2 spot, the shortest flight to a
-  defence (about 4 tiles, about 3 s). The first one to arrive gives the reading.
-  - If they still die: a Freeze on the right tower and the Tesla, just before they arrive. It stops
-    the shooting without changing when the Balloons bomb.
+- **What the Dragon runs settle, and what they don't.**
+  - They show directly whether the pop-up itself causes the switch: a flyer breaks no walls, so a
+    wall break cannot be the reason.
+  - Spot 2 tests the "only if nearer" half of the rule.
+  - They do not show whether troops also choose a new target after every wall break. That needs a
+    wall break with no Hidden Tesla nearby: another part of the map, or a test base on the
+    owner's low-level account.
+  - The runs are optional if the patch note and the "only if nearer" assumption are taken as given.
+- **Bomb timing.** The owner will do one Balloon against an easy single-player level. Any level
+  will do: the timing needs no tile grid, only when the Balloon stops, when the target's health
+  bar first appears, and each later step of that bar.
 
 **Do Barbarians follow the first one?** Two Barbarians per attack, about 0.3 s apart:
 - one attack A then B, the next B then A;
