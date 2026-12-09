@@ -9,6 +9,7 @@
 import { rectDist } from './common.js';
 import { castSpell } from './spells.js';
 import { troop, siege, heroKind, useAbility, barchSquad, SPELLS } from './roster.js';
+import { ASSUMPTIONS as ASSUME } from './stats.js';
 
 const C = 22;
 
@@ -266,14 +267,17 @@ function openerOptions(bt, air = true) {
   const B = bt.B;
   const n = B.length;
   const value = B.map((b) => worth(b, air));
-  const lineDamage = (x, y, ux, uy, len, r, dmg, adMul) => {
+  // `foot`: measured to the footprint square, as the Rocket Backpack's burn is (roster.js)
+  const lineDamage = (x, y, ux, uy, len, r, dmg, adMul, foot) => {
     const out = new Float32Array(n);
+    const reach = foot ? (Math.abs(ux) + Math.abs(uy)) / 2 : 0;
     for (const b of B) {
       const px = b.cx - x;
       const py = b.cy - y;
       const along = px * ux + py * uy;
-      if (along < -b.hr || along > len + b.hr) continue;
-      if (Math.abs(px * uy - py * ux) <= r + b.hr) out[b.i] = b.t === 'ad' ? dmg * adMul : dmg;
+      const half = foot ? b.s * reach : b.hr;
+      if (along < -half || along > len + half) continue;
+      if (Math.abs(px * uy - py * ux) <= r + half) out[b.i] = b.t === 'ad' ? dmg * adMul : dmg;
     }
     return out;
   };
@@ -292,7 +296,7 @@ function openerOptions(bt, air = true) {
       const uy = (tg.cy - p.y) / d;
       Q.push({ p, ux, uy, dmg: lineDamage(p.x, p.y, ux, uy, 75, 1, 1500, 2) });
     }
-    D.push({ p, dmg: lineDamage(p.x, p.y, -nx, -ny, 60, 1.5, 2150, 1) });
+    D.push({ p, dmg: lineDamage(p.x, p.y, -nx, -ny, 60, ASSUME.backpackR, 2150, 1, true) });
   }
   const E = [];
   for (let y = 3; y <= 41; y += 2) {

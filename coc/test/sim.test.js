@@ -412,3 +412,24 @@ test('pets: Frosty sends Frostmites that frost defences, Poison Lizard poisons a
   assert.equal(poisoned.slowF, 0.58);
   assert.ok(poisoned.max - poisoned.hp > (plain.max - plain.hp) + 300);
 });
+
+test('Rocket Backpack burns what its strip touches: footprints within about two tiles of the flight line', () => {
+  // the Duke flies the x = y diagonal; distances are from that line to each building's centre
+  const layout = {
+    items: [
+      { t: 'th', x: 36, y: 4 },
+      { t: 'bh', x: 15, y: 10 }, // 2x2, centre 3.5 tiles off the line: its corner is inside the strip
+      { t: 'gmine', x: 30, y: 25 }, // 3x3, centre 3.5 tiles off
+      { t: 'gmine', x: 25, y: 18 }, // 3x3, centre 4.9 tiles off: out of reach
+    ],
+    walls: [],
+  };
+  const { bt } = play(layout, [[0, (b) => {
+    const [d] = b.deploy(heroKind(ARMIES.lalo.heroes.duke), 2, 2, 1);
+    useAbility(b, d);
+  }]], { time: 4 });
+  const [hut, near, far] = ['bh', 'gmine', 'gmine'].map((t, i) => bt.B.filter((b) => b.t === t)[i === 2 ? 1 : 0]);
+  assert.ok(hut.hp < hut.max);
+  assert.ok(near.hp < near.max);
+  assert.equal(far.hp, far.max);
+});

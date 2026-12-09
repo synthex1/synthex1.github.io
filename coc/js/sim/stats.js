@@ -33,7 +33,10 @@ export const ASSUMPTIONS = {
   lifeGemHeroes: true, // other heroes take up Life Gem aura capacity (25 each)
   superValkRage: 6, // s the rage dropped by a dying Super Valkyrie lasts
   frost: { dur: 2, f: 0.7 }, // Frosty / Ice Hound slow on what they hit
-  backpackR: 1.5, // Rocket Backpack: half-width of the burnt strip. Game table 1.5; the wiki says "Damage Area 4 tiles"
+  // Rocket Backpack: how far from the flight line the burn reaches a building's footprint. The game table says
+  // 1.5 (meaning unclear), the wiki "4 tiles"; the owner's replay screenshots (9 Dec 2026) show 2x2 and 3x3
+  // buildings centred 3.3-3.6 tiles from a corner-to-corner flight burnt, one at 5.1 untouched, walls to 2.1
+  backpackR: 2.15,
   barrelFlight: 0.8, // s a Sky Wagon barrel is in the air
   launcherSpeed: 14, // tiles/s of a Troop Launcher barrel
   electromiteCd: 1,

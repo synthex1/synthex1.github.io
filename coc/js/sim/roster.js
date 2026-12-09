@@ -12,14 +12,18 @@ const CENTER = 22;
 
 // ---------------------------------------------------------------- helpers
 // Buildings and defending units near the segment from (x0, y0) along unit vector (ux, uy).
-function alongLine(bt, x0, y0, ux, uy, len, r, onBuilding, onUnit) {
+// With `foot` the strip only has to touch a building's footprint square (how far the square
+// reaches towards the line depends on the line's direction); otherwise its hitbox.
+function alongLine(bt, x0, y0, ux, uy, len, r, onBuilding, onUnit, foot) {
+  const reach = foot ? (Math.abs(ux) + Math.abs(uy)) / 2 : 0;
   for (const b of bt.B) {
     if (!b.alive) continue;
     const px = b.cx - x0;
     const py = b.cy - y0;
     const along = px * ux + py * uy;
-    if (along < -b.hr || along > len + b.hr) continue;
-    if (Math.abs(px * uy - py * ux) <= r + b.hr) onBuilding(b, Math.max(0, along));
+    const half = foot ? b.s * reach : b.hr;
+    if (along < -half || along > len + half) continue;
+    if (Math.abs(px * uy - py * ux) <= r + half) onBuilding(b, Math.max(0, along));
   }
   if (onUnit) {
     for (const d of bt.dfn) {
@@ -721,7 +725,8 @@ const GEAR = {
     pctHit: (u) => (u.bt.deployedHousing <= 180 ? 0.14 : u.bt.deployedHousing <= 250 ? 0.1 : 0.05),
   },
   'Rocket Backpack': {
-    // flies straight over the middle of the base to the far edge at 15 tiles/s, 2150 damage on the way
+    // flies straight over the middle of the base to the far edge at 15 tiles/s: 2150 damage to every
+    // building whose footprint comes within `backpackR` of the flight line
     use: (bt, u) => {
       const dx = CENTER - u.x;
       const dy = CENTER - u.y;
@@ -738,6 +743,7 @@ const GEAR = {
           bt.hit(b, 2150, null, 'spell');
         }),
         (e, along) => bt.later(along / 15, () => bt.hurt(e, 2150, u)),
+        true,
       );
       u.awayUntil = bt.t + len / 15;
       u.tgt = null;

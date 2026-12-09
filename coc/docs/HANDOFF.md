@@ -121,11 +121,20 @@ before a session ends or is compacted (owner's standing request).
 - **Equipment audit (9 Dec 2026, owner asked whether equipment could explain the gap).** All
   heroes, equipment, pets and troops are at max level and match the research notes. Frostmites
   and the Poison Lizard's poison were missing and are now modelled; that changed only Bowlers +
-  Sky Wagon (refitted, `scout` 0). **Open question for the owner: how wide is the Rocket
-  Backpack's burn?** Game table 1.5 tiles radius, wiki 4; it is worth 2.5–3.5 trophies per
-  attack to LaLo and Throwers (`SET='{"backpackR":4}' node tools/calib/diagnose.mjs lalo`). If
-  the answer is wide, set `ASSUMPTIONS.backpackR`, then refit all four armies that carry it
-  (LaLo, Dragons, Barch, Throwers).
+  Sky Wagon (refitted, `scout` 0).
+- **Rocket Backpack width settled from the owner's replay screenshots (9 Dec 2026).** The burn
+  hits every building whose footprint comes within about 2.15 tiles of the flight line
+  (`ASSUMPTIONS.backpackR`); the simulator had been about a tile too narrow each side. LaLo and
+  Throwers now match real results; Dragons and Barch were refitted to `jitter` 0.8, `scout` 0,
+  and Dragons still run about 0.06★ strong. The measuring method (wall steps give the screen
+  scale; draw lines parallel to the flight; see which health bars appear) is in
+  "Calibration" in `docs/SIMULATOR.md`.
+- **The owner offered to run tests in the game (BlueStacks, replays).** Asked for first: a
+  screen recording of Balloons reaching a defence in a replay at half speed, to measure
+  `ASSUMPTIONS.balloonFirst` (the wait before the first bomb; 0.7 s assumed, LaLo is very
+  sensitive to it). The 3 s between bombs calibrates the clip, so its speed and frame rate do not
+  matter; `ffmpeg` is installed here to split a clip into frames. Other guesses worth the same
+  treatment are items 3–5 of "Known approximations".
 - Still open on the attack side: the 7-Bowler Sky Wagon list is played by real attackers as a
   Duke-opens-alone plan (not implemented; the old Smash already matches its results); LaLo wave
   sizes and Haste placement rest on thin sources; Dragons and Bowlers + Sky Wagon do not plan per

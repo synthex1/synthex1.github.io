@@ -144,36 +144,40 @@ random, each set was run with two seeds:
 
 | Army | jitter | scout | Fit bases (seed 11, 61) | Held-out bases (seed 11, 61) | All 384 attacks | Real |
 |---|---|---|---|---|---|---|
-| Balloon Squad LaLo | 0.2 | 1 | 2.07★ 88 % 23 %; 2.21★ 89 % 34 % | 2.00★ 83 % 14 %; 2.11★ 86 % 21 % | 2.10★, 87 %, 23 % three-star | 2.23★, 90 %, 37 % |
+| Balloon Squad LaLo | 0.2 | 1 | 2.03★ 86 % 18 %; 2.01★ 86 % 25 % | 2.41★ 93 % 47 %; 2.46★ 94 % 52 % | 2.23★, 90 %, 36 % three-star | 2.23★, 90 %, 37 % |
 | Super Bowler smash | 0.2 | 1 | 2.09★ 81 % 13 %; 2.08★ 84 % 10 % | 1.98★ 81 % 7 %; 2.11★ 83 % 15 % | 2.07★, 82 %, 11 % | 2.18★, 87 %, 26 % |
-| Dragons and Dragon Riders | 0.6 | 0.2 | 2.17★ 89 % 28 %; 2.07★ 86 % 22 % | 1.99★ 84 % 16 %; 2.05★ 86 % 19 % | 2.07★, 86 %, 21 % | 2.13★, 85 %, 25 % |
+| Dragons and Dragon Riders | 0.8 | 0 | 2.16★ 89 % 31 %; 2.23★ 90 % 38 % | 2.23★ 90 % 40 %; 2.14★ 89 % 29 % | 2.19★, 89 %, 34 % | 2.13★, 85 %, 25 % |
 | Super Bowlers with Sky Wagon | 0.35 | 0 | 2.17★ 86 % 18 %; 2.16★ 84 % 22 % | 2.20★ 86 % 21 %; 2.21★ 86 % 21 % | 2.19★, 86 %, 21 % | 2.17★, 86 %, 24 % |
-| Barch Squad spam | 0.45 | 0.4 | 1.79★ 74 % 0 %; 1.81★ 73 % 0 % | 1.60★ 71 % 0 %; 1.77★ 73 % 0 % | 1.74★, 73 %, 0 % | 1.67★, 75 %, 13 % |
-| Throwers with Troop Launcher | 0.2 | 0.4 | 2.16★ 84 % 22 %; 2.23★ 82 % 23 % | 2.09★ 79 % 9 %; 2.11★ 81 % 15 % | 2.15★, 81 %, 17 % | 2.20★, 87 %, 33 % |
+| Barch Squad spam | 0.8 | 0 | 1.80★ 75 % 0 %; 1.79★ 76 % 0 % | 1.70★ 74 % 0 %; 1.70★ 74 % 0 % | 1.75★, 75 %, 0 % | 1.67★, 75 %, 13 % |
+| Throwers with Troop Launcher | 0.2 | 0.4 | 2.40★ 90 % 40 %; 2.27★ 89 % 28 % | 2.19★ 87 % 22 %; 2.20★ 85 % 23 % | 2.27★, 88 %, 28 % | 2.20★, 87 %, 33 % |
 
-Weighted by usage the six armies take 27.2 trophies per defence over all runs (27.6 and 27.9 on
-the fit bases, 25.9 and 27.5 on the held-out ones).
+Weighted by usage the six armies take 28.4 trophies per defence over all runs (27.6 and 27.5 on
+the fit bases, 29.0 and 29.6 on the held-out ones).
 
 How to read it:
 
-- **Stars are within about 0.1 of real for every army, with no allowance.** Dragons, Bowlers +
-  Sky Wagon and Barch match. LaLo, the Super Bowler smash and Throwers still come out a little
-  weak: 0.05–0.13★, 3–6 points of destruction, and three-star rates of half to two-thirds of the
-  real ones. The honest reading is that the simulated attackers are slightly worse planners than
-  Legend I players, not that the defences are too strong.
+- **Stars are within about 0.1 of real for every army, with no allowance.** LaLo, Bowlers +
+  Sky Wagon, Barch and Throwers match. The Super Bowler smash is still weak (0.11★, 5 points of
+  destruction, under half the real three-star rate). Dragons are slightly strong (0.06★, 4
+  points) even at the weakest play the two knobs allow (`jitter` 0.8, `scout` 0), so something
+  in that script or in the air defence against it is a little generous.
+- **LaLo splits the two base sets**: about 2.0★ on the fit bases and 2.4★ on the held-out ones,
+  with both seeds. Some layouts are simply much softer to LaLo than others, which is the kind
+  of difference the base search is for.
 - **More planning closes more of it.** With 12 variations per side instead of 40 the same three
   armies took 1.5–2.5 fewer trophies per attack. A smarter search than random draws (mutating
   the leaders) would probably recover the rest for the same cost; not done yet.
 - **One run is noisy.** The same base swings by about ±3 trophies between seeds, because the
-  attacker either finds the plan that breaks it or does not. Held-out and fit bases do not
-  differ once two seeds are averaged. For the base search this means: never rank bases on one
-  stress test; use several seeds, or more attacks and a wider plan search for the finalists.
+  attacker either finds the plan that breaks it or does not. For the base search this means:
+  never rank bases on one stress test; use several seeds, or more attacks and a wider plan
+  search for the finalists.
 - `fit.mjs` at `scout` 1 rests on 18 attacks per setting and picks the best of many settings, so
   its own printed result flatters (it promised 2.17★ for the Bowlers with 12 variations; the
   check gave 1.99★). Trust `check.mjs`.
 - `jitter` 0.2 with `scout` 1 for LaLo and the Bowlers is the strongest sensible setting (0.05
-  changed nothing). Dragons need the opposite (0.6, 0.2): their script is already as good as
-  real players without planning.
+  changed nothing). Dragons, Barch and Bowlers + Sky Wagon need the opposite (`scout` 0: the
+  side and plan are taken at random): their scripts are already as good as real players
+  without planning.
 - Barch never three-stars in the simulator (real 13 %): its real results are more spread out than
   the script's. Its averages match.
 - **Equipment and levels were audited (9 Dec 2026, the owner asked).** Every attacking hero,
@@ -183,12 +187,18 @@ How to read it:
   modelled. That did not move LaLo, the Super Bowler smash or Throwers (pooled results
   unchanged), but it lifted Bowlers + Sky Wagon from 2.18★ to 2.30★, so that army's `scout` was
   refitted from 0.4 to 0 (it now picks its side at random, like a player who does not scout).
-- **One equipment number is unsettled and matters: the width of the Rocket Backpack's burn.**
-  The game table says radius 1.5 tiles, the wiki's statistics table says 4, and for every other
-  piece of equipment the two agree. The simulator uses 1.5 (`ASSUMPTIONS.backpackR`). With 4, the
-  standard plans gain about 2.5 trophies (LaLo) to 3.5 (Throwers) per attack, which is the size
-  of the gap that remains for those two armies; Dragons and Barch carry it too and would then
-  need weakening. Ask the owner how wide the burn is in the game before changing it.
+  The table above is from after this change and the next.
+- **The Rocket Backpack's burn was too narrow, and the owner's replay settled it (9 Dec 2026).**
+  The game table says radius 1.5 tiles, the wiki "4 tiles". Three screenshots of a
+  corner-to-corner flight show 2×2 and 3×3 buildings centred 3.3–3.6 tiles from the flight line
+  burnt, a 3×3 at 5.1 untouched, and walls hit out to 2.1 tiles but not 2.8. One rule fits all
+  of it: the burn hits whatever has its **footprint** within about 2.15 tiles of the line
+  (`ASSUMPTIONS.backpackR`, `alongLine(..., foot)`); the simulator had used 1.5 tiles to the
+  smaller hitbox. "Centre within 4 tiles" (the wiki's number) fits the buildings equally well
+  but not the walls. The change is worth about 1.5–2 trophies per attack to the standard LaLo and
+  Thrower plans; it brought both up to their real figures and pushed Dragons and Barch over,
+  which were refitted (both to `jitter` 0.8, `scout` 0). Walls are not damaged by the Backpack
+  in the simulator (in the game they lose about a ninth of their hitpoints).
 
 **What the real figures cover.** The source (`kebas3/companion-meta`, `dist/job.mjs`) counts
 battle-log entries of type `legend`, `homeVillage` and `ranked` together and publishes no split.

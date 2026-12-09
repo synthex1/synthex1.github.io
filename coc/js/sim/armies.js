@@ -48,7 +48,7 @@ export const ARMIES = {
   },
   dragons: {
     id: 'dragons', name: 'Dragons and Dragon Riders', legendId: '4000008-4000065_4000188', plan: 'dragons',
-    jitter: 0.6, scout: 0.2, edge: 1,
+    jitter: 0.8, scout: 0, edge: 1,
     summary: '8 Dragons, 5 Dragon Riders, Ice Hound, 3 Rocket Balloons, Sky Wagon (Inferno Dragon, Ice Hound, 2 Balloons); 3 Earthquake, 2 Freeze, 4 Totem, Rage, Overgrowth',
     heroes: {
       queen: { hero: 'Archer Queen', gear: ['Giant Arrow', 'Action Figure'], pet: 'Frosty' },
@@ -70,7 +70,7 @@ export const ARMIES = {
   },
   barch: {
     id: 'barch', name: 'Barch Squad spam', legendId: '4000195', plan: 'spam',
-    jitter: 0.45, scout: 0.4, edge: 1,
+    jitter: 0.8, scout: 0, edge: 1,
     variants: 12, sides: 2,
     grid: { op: [0, 1, 2, 3], arc: [0.45, 0.6, 0.72, 0.9], gap: [3, 6, 10], kingNear: [5, 9], wardenNear: [3, 6] },
     summary: '23 Barch Squads (15 Barbarians and 15 Archers each), 11 Earthquakes; no siege machine or Clan Castle',
