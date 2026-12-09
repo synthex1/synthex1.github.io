@@ -441,6 +441,18 @@ take:
 - when the target's purple bar first appears, which is the first bomb;
 - each later step of that bar, which gives the bomb interval (3 s in the game data).
 
+**Update: a single Balloon is shot down before it bombs anything.**
+- **Tesla tests.** Use a Dragon instead: it flies, targets any building and is much tougher. Same
+  two spots.
+  - Spot 1: a Dragon stops about 3 tiles short of the right tower (its range). The Tesla still
+    pops up while it is flying.
+  - Spot 2: the Tesla pops up at about the time the Dragon stops. If it turns to the Tesla anyway,
+    the rule is switch-always.
+- **Bomb timing.** Drop several Balloons together at the Balloon 2 spot, the shortest flight to a
+  defence (about 4 tiles, about 3 s). The first one to arrive gives the reading.
+  - If they still die: a Freeze on the right tower and the Tesla, just before they arrive. It stops
+    the shooting without changing when the Balloons bomb.
+
 **Do Barbarians follow the first one?** Two Barbarians per attack, about 0.3 s apart:
 - one attack A then B, the next B then A;
 - A = (2.32, -0.40), where run 3's first Barbarian went for the corner wall (5, 2);
