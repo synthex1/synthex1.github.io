@@ -91,7 +91,7 @@ fit; they are aligned to each other and to the recordings by matching wall sets,
 overlapping walls agree). Buildings are placed for the top of the base only. Building types are by
 eye. The rest of the buildings still have to be placed before a full-base replay.
 
-## Next tests (sent 8 Dec 2026)
+## Next tests (sent 8 Dec 2026; spots superseded by "Revised tests (9 Dec 2026)" below)
 
 Same set-up as before: single player, Paper Map, fully zoomed out with the top corner in view, no
 panning, start recording before the first drop. Exact tapping does not matter: every drop is
@@ -137,8 +137,64 @@ So far this points away from centre distance, towards edge distance. It is not c
 stopped just short of where the edge rule flips. The crosshair showed on the left tower once and
 stayed; with every troop picking the same target, it cannot tell whether it is drawn per troop.
 
-Next: the same row again, but starting about one wall block right of the P.E.K.K.A spot and ending
-about 2.5 blocks right, so that the flip is crossed.
+Next: the run stopped at the right-hand edge of the map, because that row sits at the map's top tip
+where the map is narrow. See "Revised tests (9 Dec 2026)" below.
+
+### Revised tests (9 Dec 2026)
+
+The owner could not drop further right on the first row without leaving the map. On the frame
+of the first run, the map's top-right edge (where the rocks meet the trees) is the line
+j = -0.5 to -1. The first run's right-most drop, at j = -0.45, was already against it.
+
+The fix is to move the row down, not right. In the corner region every rule's flip line is a
+straight line in tile space, along (3, 2). On screen that runs almost straight down, passing
+just right of straight-above the left tower. The three rules' lines stay a fixed distance apart:
+- centre to footprint edge: 0.42 tile;
+- centre to the 2 x 2 hitbox: 0.28 tile;
+- hitbox to footprint edge: 0.14 tile.
+On a row nearer the base, the map is wider, so the row can cross all three lines with room on
+both sides.
+
+Flip positions on screen rows (u = i - j):
+
+| Row i + j | Centre | 2 x 2 hitbox | Footprint edge |
+|---|---|---|---|
+| -0.75 (first run) | -0.55 | -0.15 | +0.05 |
+| 1 | -0.2 | 0.2 | 0.4 |
+| 2 (Test A again) | 0.0 | 0.4 | 0.6 |
+| 3 | 0.2 | 0.6 | 0.8 |
+
+The simulator (latest code: `claude/happy-faraday-vlbm91`) measures to the game-data hitbox
+(`hitbox_width`, 2 for most 3 x 3 buildings). The first run is consistent with that within the
+reading error, with mild tension. The hitbox and footprint-edge rules differ by only 0.14 tile.
+That is below what these videos resolve, and too small to change a replay. So Test A is now a
+check that the simulator's rule holds: drops right of the orange/green lines should go right.
+If they still all go left a tile past the lines, something else is going on.
+
+**Test A again.** 10 Barbarians, one attack, quick taps (all down within about a second, before
+any reaches the Hidden Tesla). Row i + j = 2, from u = -1.5 to u = +2.0: (0.25, 1.75) to (2.0, 0.0).
+- On screen: about 3.5 wall blocks above the wall corner's height.
+- From a little left of straight-above the left tower to about two-thirds of the way across
+  towards straight-above the wall corner.
+- Above the faint red no-deploy line.
+
+**Test B, moved.** The old spot, (3, -2), is past the map edge. New spot: (3.25, -0.25), about
+3 wall blocks straight above the wall corner and slightly right of it, just below the trees.
+- The right tower is first under every rule, by about 1.0 tile.
+- The Hidden Tesla's centre is 6.45 tiles away. In the repeat, the P.E.K.K.A was first hurt
+  (the Tesla had appeared) with its feet about 4-5 tiles from that centre. So the troop should
+  walk 1-2 tiles before the Tesla shows.
+- Outcomes are as before:
+  - a switch shows as it turning towards the corner and hitting the Tesla first;
+  - no switch shows as it carrying on to the wall above the right tower.
+- Do it as a separate attack from Test A.
+
+The owner was sent a picture of both spots drawn on a frame of the first run. The picture is
+not in the repo: it is a game screenshot. To redraw it, draw on a frame at the first run's
+grid: lattice P = 38.4 and shift (-25, 21), using `ground_px`.
+
+Optional: zoom in so this area fills the screen, which roughly doubles the position precision.
+Keep the zoom fixed while recording.
 
 Older open questions, in order:
 1. Does a troop choose a new target after it breaks a wall (and how is "nearest" measured then)?

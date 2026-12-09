@@ -58,12 +58,17 @@ recordings of real attacks (single-player map "Paper Map"). No automation of the
 plays and records, Claude reads the videos. `lab/README.md` has the method, results and the test
 sheet; `lab/vision.py` (grid from wall tops, alignment across clips) and `lab/bars.py`
 (health-bar tracking) are the tools; `lab/paper_map.json` is the map so far.
-State 8 Dec 2026: pilot and repeat of one P.E.K.K.A drop analysed; same targets, wall and timing in
+State 9 Dec 2026: pilot and repeat of one P.E.K.K.A drop analysed; same targets, wall and timing in
 both. The pilot's broken wall is corrected to (5, 5). Evidence that a Hidden Tesla's reveal makes a
-walking troop retarget; the simulator does not do this. Tests A-C sent to the owner. Test A first run
-in: points away from centre distance (see lab/README.md); a wider sweep is requested. Simulator changes not yet made: retarget on reveal (once Test B confirms), the
-per-unit random offset that changes which wall is broken, and a check of `nearestBuilding`'s
-distance rule against Test A.
+walking troop retarget; the simulator does not do this. Test A first run: points away from centre
+distance, consistent within error with the simulator's hitbox rule (latest code measures to
+`hitbox_width`). Its row hit the map edge, so Tests A and B were moved to spots inside the map
+(lab/README.md, "Revised tests"); waiting on the owner's recordings. None of the lab's findings
+are in the latest simulator (`claude/happy-faraday-vlbm91`). Changes to make there once the tests
+are in:
+- retarget when a Hidden Tesla is revealed, if Test B confirms;
+- the per-unit random offset that changes which wall is broken;
+- the distance rule, only if Test A contradicts the hitbox.
 
 ## Owner's village (from the export)
 97 buildings, 49 traps, 350 walls (286 L19, 64 L20): matches the inventory in `js/data.js`.
