@@ -316,3 +316,25 @@ about 5 tiles from the centre, give or take 0.3.
    - Barbarians: (5, 5).
 5. **Still unknown.** Whether troops also choose a new target after breaking a wall, with no
    Hidden Tesla involved.
+
+### Test A, third run (requested 9 Dec 2026)
+
+The owner suggested placing the Barbarians right to left. That fixes the timing problem above:
+the right-hand Barbarians land first and walk for about a second before the Hidden Tesla rises.
+
+**Row.** i + j = 2, about one row of tiles above the last run.
+- Start at (2.25, -0.25), u = 2.5, about one tile right of where the last run's Barbarian 10
+  landed. It is 7.1 tiles from the Tesla's centre.
+- Hold the finger down and drag left to (0.25, 1.75), u = -1.5.
+
+**Flip lines on this row.**
+- centre: u = 0.0;
+- hitbox: u = 0.4;
+- footprint edge: u = 0.6.
+
+**What it can show.** It checks that Barbarians clearly right of the lines take the right tower.
+No Barbarian has done that yet. A walk straight down from up there, before the Tesla rises, would
+mean the "nearest building" model itself is wrong.
+
+The hitbox and footprint-edge lines are only 0.2 apart in u, closer than one drop can be read. So
+this run will not separate those two rules.
