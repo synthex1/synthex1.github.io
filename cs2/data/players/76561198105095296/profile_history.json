@@ -12406,5 +12406,93 @@
   },
   "total_matches": 498,
   "winrate": 0.3929
+ },
+ {
+  "date": "2026-12-17",
+  "name": "Fat Tony",
+  "ranks": {
+   "competitive": [
+    {
+     "map_name": "de_nuke",
+     "rank": 9
+    },
+    {
+     "map_name": "de_cache",
+     "rank": 10
+    },
+    {
+     "map_name": "de_dust2",
+     "rank": 10
+    },
+    {
+     "map_name": "de_train",
+     "rank": 0
+    },
+    {
+     "map_name": "cs_office",
+     "rank": 0
+    },
+    {
+     "map_name": "de_anubis",
+     "rank": 9
+    },
+    {
+     "map_name": "de_mirage",
+     "rank": 0
+    },
+    {
+     "map_name": "de_ancient",
+     "rank": 6
+    },
+    {
+     "map_name": "de_inferno",
+     "rank": 0
+    },
+    {
+     "map_name": "de_overpass",
+     "rank": 0
+    }
+   ],
+   "faceit": 6,
+   "faceit_elo": 1226,
+   "leetify": -1.41,
+   "premier": null,
+   "renown": null,
+   "wingman": null
+  },
+  "rating": {
+   "aim": 57.926,
+   "clutch": 0.0923,
+   "ct_leetify": -0.0116,
+   "opening": 0.0066,
+   "positioning": 59.4835,
+   "t_leetify": -0.0166,
+   "utility": 45.8613
+  },
+  "stats": {
+   "accuracy_enemy_spotted": 35.0987,
+   "accuracy_head": 11.8288,
+   "counter_strafing_good_shots_ratio": 86.0191,
+   "ct_opening_aggression_success_rate": 34.6502,
+   "ct_opening_duel_success_percentage": 47.4152,
+   "flashbang_hit_foe_avg_duration": 2.4966,
+   "flashbang_hit_foe_per_flashbang": 0.553,
+   "flashbang_hit_friend_per_flashbang": 0.5531,
+   "flashbang_leading_to_kill": 4.1383,
+   "flashbang_thrown": 8.4697,
+   "he_foes_damage_avg": 7.5584,
+   "he_friends_damage_avg": 0.6477,
+   "preaim": 11.9346,
+   "reaction_time_ms": 640.9025,
+   "spray_accuracy": 40.3813,
+   "t_opening_aggression_success_rate": 34.4508,
+   "t_opening_duel_success_percentage": 34.4508,
+   "trade_kill_opportunities_per_round": 0.3857,
+   "trade_kills_success_percentage": 43.7025,
+   "traded_deaths_success_percentage": 59.8096,
+   "utility_on_death_avg": 345.5938
+  },
+  "total_matches": 499,
+  "winrate": 0.3929
  }
 ]
