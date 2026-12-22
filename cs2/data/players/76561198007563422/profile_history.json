@@ -19390,5 +19390,141 @@
   },
   "total_matches": 2202,
   "winrate": 0.4348
+ },
+ {
+  "date": "2026-12-22",
+  "name": "DerkNasty",
+  "ranks": {
+   "competitive": [
+    {
+     "map_name": "de_edin",
+     "rank": 0
+    },
+    {
+     "map_name": "de_jura",
+     "rank": 0
+    },
+    {
+     "map_name": "de_nuke",
+     "rank": 14
+    },
+    {
+     "map_name": "cs_italy",
+     "rank": 9
+    },
+    {
+     "map_name": "de_cache",
+     "rank": 0
+    },
+    {
+     "map_name": "de_cbble",
+     "rank": 13
+    },
+    {
+     "map_name": "de_dust2",
+     "rank": 0
+    },
+    {
+     "map_name": "de_grail",
+     "rank": 9
+    },
+    {
+     "map_name": "de_mills",
+     "rank": 0
+    },
+    {
+     "map_name": "de_thera",
+     "rank": 9
+    },
+    {
+     "map_name": "de_train",
+     "rank": 12
+    },
+    {
+     "map_name": "cs_agency",
+     "rank": 10
+    },
+    {
+     "map_name": "cs_alpine",
+     "rank": 0
+    },
+    {
+     "map_name": "cs_office",
+     "rank": 13
+    },
+    {
+     "map_name": "de_anubis",
+     "rank": 0
+    },
+    {
+     "map_name": "de_golden",
+     "rank": 0
+    },
+    {
+     "map_name": "de_mirage",
+     "rank": 14
+    },
+    {
+     "map_name": "de_ancient",
+     "rank": 12
+    },
+    {
+     "map_name": "de_inferno",
+     "rank": 12
+    },
+    {
+     "map_name": "de_palacio",
+     "rank": 0
+    },
+    {
+     "map_name": "de_vertigo",
+     "rank": 5
+    },
+    {
+     "map_name": "de_overpass",
+     "rank": 13
+    }
+   ],
+   "faceit": 10,
+   "faceit_elo": null,
+   "leetify": 1.23,
+   "premier": 26957,
+   "renown": null,
+   "wingman": null
+  },
+  "rating": {
+   "aim": 68.4386,
+   "clutch": 0.1342,
+   "ct_leetify": 0.0171,
+   "opening": -0.0029,
+   "positioning": 64.4309,
+   "t_leetify": 0.007,
+   "utility": 64.9399
+  },
+  "stats": {
+   "accuracy_enemy_spotted": 32.1665,
+   "accuracy_head": 20.7015,
+   "counter_strafing_good_shots_ratio": 74.6121,
+   "ct_opening_aggression_success_rate": 55.4817,
+   "ct_opening_duel_success_percentage": 43.3925,
+   "flashbang_hit_foe_avg_duration": 2.814,
+   "flashbang_hit_foe_per_flashbang": 0.5782,
+   "flashbang_hit_friend_per_flashbang": 0.3707,
+   "flashbang_leading_to_kill": 9.9043,
+   "flashbang_thrown": 10.4459,
+   "he_foes_damage_avg": 10.2073,
+   "he_friends_damage_avg": 0.648,
+   "preaim": 10.3967,
+   "reaction_time_ms": 550.6311,
+   "spray_accuracy": 38.8781,
+   "t_opening_aggression_success_rate": 62.6915,
+   "t_opening_duel_success_percentage": 43.8814,
+   "trade_kill_opportunities_per_round": 0.2415,
+   "trade_kills_success_percentage": 51.1859,
+   "traded_deaths_success_percentage": 54.4282,
+   "utility_on_death_avg": 259.96
+  },
+  "total_matches": 2206,
+  "winrate": 0.5217
  }
 ]
