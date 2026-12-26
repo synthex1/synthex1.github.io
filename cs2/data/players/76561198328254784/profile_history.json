@@ -14398,5 +14398,101 @@
   },
   "total_matches": 685,
   "winrate": 0.4138
+ },
+ {
+  "date": "2026-12-26",
+  "name": "Dillon",
+  "ranks": {
+   "competitive": [
+    {
+     "map_name": "de_nuke",
+     "rank": 13
+    },
+    {
+     "map_name": "cs_italy",
+     "rank": 0
+    },
+    {
+     "map_name": "de_cache",
+     "rank": 0
+    },
+    {
+     "map_name": "de_dust2",
+     "rank": 12
+    },
+    {
+     "map_name": "de_train",
+     "rank": 8
+    },
+    {
+     "map_name": "cs_office",
+     "rank": 12
+    },
+    {
+     "map_name": "de_anubis",
+     "rank": 10
+    },
+    {
+     "map_name": "de_mirage",
+     "rank": 13
+    },
+    {
+     "map_name": "de_ancient",
+     "rank": 12
+    },
+    {
+     "map_name": "de_inferno",
+     "rank": 9
+    },
+    {
+     "map_name": "de_vertigo",
+     "rank": 9
+    },
+    {
+     "map_name": "de_overpass",
+     "rank": 9
+    }
+   ],
+   "faceit": 9,
+   "faceit_elo": 1862,
+   "leetify": 2.11,
+   "premier": null,
+   "renown": null,
+   "wingman": 15
+  },
+  "rating": {
+   "aim": 88.8767,
+   "clutch": 0.1157,
+   "ct_leetify": 0.027,
+   "opening": 0.0431,
+   "positioning": 71.226,
+   "t_leetify": 0.0152,
+   "utility": 55.6442
+  },
+  "stats": {
+   "accuracy_enemy_spotted": 39.8615,
+   "accuracy_head": 21.527,
+   "counter_strafing_good_shots_ratio": 76.7827,
+   "ct_opening_aggression_success_rate": 62.8117,
+   "ct_opening_duel_success_percentage": 62.8535,
+   "flashbang_hit_foe_avg_duration": 2.7374,
+   "flashbang_hit_foe_per_flashbang": 0.6402,
+   "flashbang_hit_friend_per_flashbang": 0.4339,
+   "flashbang_leading_to_kill": 9.6208,
+   "flashbang_thrown": 7.5997,
+   "he_foes_damage_avg": 7.4757,
+   "he_friends_damage_avg": 0.2534,
+   "preaim": 8.5057,
+   "reaction_time_ms": 510.3944,
+   "spray_accuracy": 43.8682,
+   "t_opening_aggression_success_rate": 52.0629,
+   "t_opening_duel_success_percentage": 44.5421,
+   "trade_kill_opportunities_per_round": 0.3379,
+   "trade_kills_success_percentage": 52.5499,
+   "traded_deaths_success_percentage": 43.5075,
+   "utility_on_death_avg": 345.9424
+  },
+  "total_matches": 685,
+  "winrate": 0.4138
  }
 ]
