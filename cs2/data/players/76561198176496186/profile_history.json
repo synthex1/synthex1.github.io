@@ -15598,5 +15598,105 @@
   },
   "total_matches": 691,
   "winrate": 0.5
+ },
+ {
+  "date": "2027-01-01",
+  "name": "Peabs",
+  "ranks": {
+   "competitive": [
+    {
+     "map_name": "de_nuke",
+     "rank": 11
+    },
+    {
+     "map_name": "cs_italy",
+     "rank": 6
+    },
+    {
+     "map_name": "de_cache",
+     "rank": 14
+    },
+    {
+     "map_name": "de_dust2",
+     "rank": 0
+    },
+    {
+     "map_name": "de_mills",
+     "rank": 0
+    },
+    {
+     "map_name": "de_train",
+     "rank": 8
+    },
+    {
+     "map_name": "cs_office",
+     "rank": 7
+    },
+    {
+     "map_name": "de_anubis",
+     "rank": 0
+    },
+    {
+     "map_name": "de_mirage",
+     "rank": 11
+    },
+    {
+     "map_name": "de_ancient",
+     "rank": 8
+    },
+    {
+     "map_name": "de_inferno",
+     "rank": 0
+    },
+    {
+     "map_name": "de_vertigo",
+     "rank": 7
+    },
+    {
+     "map_name": "de_overpass",
+     "rank": 8
+    }
+   ],
+   "faceit": 4,
+   "faceit_elo": 983,
+   "leetify": -2.09,
+   "premier": null,
+   "renown": null,
+   "wingman": null
+  },
+  "rating": {
+   "aim": 61.4092,
+   "clutch": 0.0932,
+   "ct_leetify": -0.0096,
+   "opening": -0.0248,
+   "positioning": 40.5165,
+   "t_leetify": -0.0309,
+   "utility": 52.7807
+  },
+  "stats": {
+   "accuracy_enemy_spotted": 33.4744,
+   "accuracy_head": 21.5114,
+   "counter_strafing_good_shots_ratio": 79.3232,
+   "ct_opening_aggression_success_rate": 32.4946,
+   "ct_opening_duel_success_percentage": 34.4241,
+   "flashbang_hit_foe_avg_duration": 2.552,
+   "flashbang_hit_foe_per_flashbang": 0.553,
+   "flashbang_hit_friend_per_flashbang": 0.4091,
+   "flashbang_leading_to_kill": 5.252,
+   "flashbang_thrown": 7,
+   "he_foes_damage_avg": 10.0751,
+   "he_friends_damage_avg": 0.2728,
+   "preaim": 10.949,
+   "reaction_time_ms": 649.4899,
+   "spray_accuracy": 35.2237,
+   "t_opening_aggression_success_rate": 21.896,
+   "t_opening_duel_success_percentage": 32.7855,
+   "trade_kill_opportunities_per_round": 0.3232,
+   "trade_kills_success_percentage": 34.0014,
+   "traded_deaths_success_percentage": 50.1952,
+   "utility_on_death_avg": 326.4279
+  },
+  "total_matches": 691,
+  "winrate": 0.5
  }
 ]
